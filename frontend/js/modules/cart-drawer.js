@@ -64,7 +64,7 @@ export function initCartDrawer() {
     <div class="cart-foot" data-cart-foot>
       <div class="cart-total"><span>Gesamt</span><strong data-cart-total></strong></div>
       <p class="cart-note">inkl. MwSt., zzgl. Versand</p>
-      <button class="button button-block" type="button" aria-disabled="true" title="Bestellung abschließen folgt mit US07 Task 4">Zur Kasse</button>
+      <a class="button button-block" href="kasse.html">Zur Kasse</a>
     </div>
   `;
 
