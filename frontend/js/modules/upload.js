@@ -88,3 +88,25 @@ export function selectedProductId(search, products) {
   const id = Number(raw);
   return uploadableProducts(products).some((product) => product.id === id) ? id : null;
 }
+
+/**
+ * Name des Ereignisses, mit dem die Seite meldet, dass ein Bild für den Warenkorb bereit ist
+ * (US07, Absprache mit Sita). Es wird auf `document` ausgelöst, nach dem Freistellen (oder
+ * dem Fallback auf das Original) und nach jedem Wechsel der Variante.
+ */
+export const IMAGE_READY_EVENT = "laserflow:image-ready";
+
+/**
+ * Inhalt des Ereignisses `laserflow:image-ready` (`event.detail`).
+ * @param {{id: number, chosen_variant: string|null}} image Bild aus der API (ImageResponse)
+ * @param {{id: number, price_cent: number}} product Produkt aus PRODUCTS
+ * @returns {{imageId: number, productId: number, variant: string|null, priceCent: number}}
+ */
+export function imageReadyDetail(image, product) {
+  return {
+    imageId: image.id,
+    productId: product.id,
+    variant: image.chosen_variant ?? null,
+    priceCent: product.price_cent,
+  };
+}

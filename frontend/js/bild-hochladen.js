@@ -8,16 +8,26 @@
  *      ?produkt=<id> ist vorausgewählt; gibt es nur ein Produkt, wird es gewählt.
  *   3. Bild wählen oder hineinziehen. Die Datei wird im Browser grob geprüft (Typ, Größe),
  *      dann an POST /api/images geschickt. Das Backend prüft die Datei und die Bildqualität.
- *   4. Ergebnis zeigen: Bild, Produkt, Basispreis, Warnungen oder Hinweis zum Hochskalieren.
+ *   4. Hintergrund entfernen (POST /api/images/{id}/remove-background, US05). Dauert einige
+ *      Sekunden, die Ablagefläche ist währenddessen gesperrt.
+ *   5. Ergebnis zeigen: Vorschau (Freigestellt, Original, Vergleich, Auswählen), Produkt, Basispreis,
+ *      Hinweise. Die Wahl der Variante speichert die Seite sofort (PUT /api/images/{id}/variant).
+ *      Klicks in der Auswahl gehen als Ganzes an PUT /api/images/{id}/selection.
+ *   6. Nach jedem gespeicherten Ergebnis meldet die Seite das Ereignis `laserflow:image-ready`
+ *      (siehe docs/module/bild-upload.md, Abschnitt „Ereignis laserflow:image-ready“).
  *
- * Reine Hilfsfunktionen (Adressen, Zielgröße, Dateiprüfung) stehen in js/modules/upload.js.
+ * Reine Hilfsfunktionen (Adressen, Zielgröße, Dateiprüfung, Ereignis) stehen in js/modules/upload.js,
+ * die Vorschau in js/modules/bild-vorschau.js.
  * Texte nur über textContent, nie als rohes HTML; die Daten kommen vom Server.
  */
 import { PRODUCTS, findProduct, formatPrice, loadProducts } from "./modules/products.js";
 import { requestJson } from "./modules/api-client.js";
 import { requireLogin } from "./modules/auth-gate.js";
+import { renderPreview } from "./modules/bild-vorschau.js";
 import {
+  IMAGE_READY_EVENT,
   checkFileBeforeUpload,
+  imageReadyDetail,
   selectedProductId,
   targetPixels,
   uploadPageUrl,
@@ -27,6 +37,9 @@ import {
 const MSG_LOGIN = "Bitte melde dich an, um dein Bild hochzuladen.";
 const MSG_NO_PRODUCT = "Bitte wähle zuerst ein Produkt.";
 const MSG_UPLOADING = "Bild wird geprüft …";
+const MSG_REMOVING = "Unsere KI entfernt den Hintergrund … (dauert ein paar Sekunden)";
+/** Hinweis zur Löschfrist. Muss zu IMAGE_RETENTION_DAYS in app/images/service.py passen. */
+const RETENTION_NOTE = "Dein Bild wird nach 7 Tagen gelöscht, wenn es nicht im Warenkorb oder in einer Bestellung ist.";
 
 const $ = (id) => document.getElementById(id);
 
@@ -40,13 +53,24 @@ const elements = {
   status: $("upload-status"),
   error: $("upload-error"),
   result: $("upload-result"),
-  resultImage: $("result-image"),
+  preview: $("bild-vorschau"),
   resultProduct: $("result-product"),
   resultPrice: $("result-price"),
+  resultSuccess: $("result-success"),
   resultWarnings: $("result-warnings"),
   resultUpscale: $("result-upscale"),
   again: $("result-again"),
 };
+
+/**
+ * Hinweis zum Freistellen (kein Motiv, Modell nicht verfügbar). Die Seite erzeugt ihn selbst,
+ * direkt vor dem Erfolgssatz, damit das Markup der Ergebnisseite unverändert bleibt.
+ */
+const notice = document.createElement("p");
+notice.className = "alert alert-info";
+notice.id = "result-notice";
+notice.hidden = true;
+elements.resultSuccess.before(notice);
 
 /** Gewähltes Produkt (Objekt aus PRODUCTS) oder null. */
 let selected = null;
@@ -161,8 +185,8 @@ function selectProduct(product) {
 
   const target = targetPixels(product.engraving_width_mm, product.engraving_height_mm);
   elements.sizeHint.textContent = target
-    ? `Ideal: mindestens ${target.width} × ${target.height} Pixel.`
-    : "";
+    ? `Ideal: mindestens ${target.width} × ${target.height} Pixel. ${RETENTION_NOTE}`
+    : RETENTION_NOTE;
 
   history.replaceState(null, "", uploadPageUrl(product.id));
   hideResult();
@@ -189,11 +213,12 @@ async function handleFile(file) {
 
   const product = selected;
   setBusy(true);
-  elements.status.textContent = MSG_UPLOADING;
-  elements.status.hidden = false;
+  showStatus(MSG_UPLOADING);
   try {
-    const image = await requestJson(`/images?product_id=${product.id}`, { method: "POST", file });
-    showResult(image, product);
+    const uploaded = await requestJson(`/images?product_id=${product.id}`, { method: "POST", file });
+    showStatus(MSG_REMOVING);
+    const { image, message } = await removeBackground(uploaded, product);
+    showResult(image, product, message);
   } catch (error) {
     if (error.status === 401) {
       await requireLogin();
@@ -208,6 +233,78 @@ async function handleFile(file) {
   }
 }
 
+/**
+ * Lässt den Hintergrund des hochgeladenen Bildes entfernen.
+ *
+ * Ergebnis: das Bild mit Freistellung (oder ohne, bei fehlendem Motiv) und ein Hinweis.
+ * Versagt das Modell (503), zeigt die Seite das Original; der Server hat dann schon
+ * „Original“ gespeichert. Bei anderen Fehlern (z. B. Netz weg) bleibt das Bild ohne
+ * Freistellung, ohne dass ein Ereignis für den Warenkorb ausgelöst wird.
+ * Ein 401 wird an handleFile weitergegeben (Anmeldefenster).
+ *
+ * @returns {Promise<{image: object, message: string|null}>}
+ */
+async function removeBackground(uploaded, product) {
+  try {
+    const result = await requestJson(`/images/${uploaded.id}/remove-background`, { method: "POST" });
+    announceImageReady(result, product);
+    // needs_upscale kommt nur aus dem Upload, die Freistellung liefert es nicht; deshalb zusammenführen
+    return { image: { ...uploaded, ...result }, message: result.message };
+  } catch (error) {
+    if (error.status === 401) throw error;
+    if (error.status === 503) {
+      const original = { ...uploaded, chosen_variant: "original" };
+      announceImageReady(original, product);
+      return { image: original, message: error.message };
+    }
+    return { image: uploaded, message: error.message };
+  }
+}
+
+/** Speichert die gewählte Variante. Gibt false zurück, wenn es nicht geklappt hat (Vorschau springt zurück). */
+async function saveVariant(image, product, variant) {
+  try {
+    const updated = await requestJson(`/images/${image.id}/variant`, { method: "PUT", body: { variant } });
+    announceImageReady(updated, product);
+    return true;
+  } catch (error) {
+    if (error.status === 401) {
+      await requireLogin();
+      showError(MSG_LOGIN);
+    } else {
+      showError(error.message);
+    }
+    return false;
+  }
+}
+
+/**
+ * Schickt alle Klicks der Auswahl an den Server (PUT /api/images/{id}/selection). Die Antwort ist
+ * das neu freigestellte Bild. Ohne Punkte kommt die automatische Freistellung zurück.
+ * Gibt das neue Bild zurück, bei Fehler null (die Vorschau setzt die Punkte dann zurück).
+ */
+async function saveSelection(image, product, points) {
+  hideMessages();
+  try {
+    const updated = await requestJson(`/images/${image.id}/selection`, { method: "PUT", body: { points } });
+    announceImageReady(updated, product);
+    return updated;
+  } catch (error) {
+    if (error.status === 401) {
+      await requireLogin();
+      showError(MSG_LOGIN);
+    } else {
+      showError(error.message);
+    }
+    return null;
+  }
+}
+
+/** Meldet „Bild bereit“ an alle, die auf den Warenkorb warten (US07). */
+function announceImageReady(image, product) {
+  document.dispatchEvent(new CustomEvent(IMAGE_READY_EVENT, { detail: imageReadyDetail(image, product) }));
+}
+
 /** Sperrt oder entsperrt Auswahl und Ablagefläche während eines Uploads. */
 function setBusy(value) {
   busy = value;
@@ -219,12 +316,16 @@ function setBusy(value) {
   }
 }
 
-/** Zeigt das Prüfergebnis des Servers. */
-function showResult(image, product) {
-  elements.resultImage.src = image.original_url;
-  elements.resultImage.alt = `Dein hochgeladenes Bild für ${product.name}`;
+/** Zeigt das Ergebnis: Vorschau, Produkt, Hinweise. `message` ist der Hinweis zum Freistellen (oder null). */
+function showResult(image, product, message = null) {
+  renderPreview(elements.preview, image, {
+    onVariantChange: (variant) => saveVariant(image, product, variant),
+    onSelectionChange: (points) => saveSelection(image, product, points),
+  });
   elements.resultProduct.textContent = product.name;
   elements.resultPrice.textContent = `Basispreis: ${formatPrice(product.price_cent)}`;
+  notice.textContent = message ?? "";
+  notice.hidden = !message;
 
   const warnings = image.quality_warnings ?? [];
   elements.resultWarnings.replaceChildren(
@@ -236,7 +337,7 @@ function showResult(image, product) {
   );
   elements.resultWarnings.hidden = warnings.length === 0;
   // Mit Warnungen ist das Bild zwar gravierbar, aber nicht ideal: das soll der Satz ehrlich sagen.
-  document.getElementById("result-success").textContent =
+  elements.resultSuccess.textContent =
     warnings.length === 0
       ? "Dein Bild eignet sich für die Gravur."
       : "Dein Bild kann graviert werden. Beachte bitte die Hinweise:";
@@ -254,6 +355,12 @@ function hideMessages() {
   elements.status.hidden = true;
   elements.error.hidden = true;
   elements.error.textContent = "";
+}
+
+function showStatus(message) {
+  elements.error.hidden = true;
+  elements.status.textContent = message;
+  elements.status.hidden = false;
 }
 
 function showError(message) {

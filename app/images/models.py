@@ -20,7 +20,7 @@ class CustomerImage(Base):
 
     Erlaubte Werte (als Text gespeichert, Prüfung im Service):
         chosen_variant: "original", "background_removed", "processed"
-        status:         "uploaded", "processing", "ready", "failed"
+        status:         "uploaded", "processing", "ready", "failed", "deleted" (Löschfrist, Dateien weg)
     """
 
     __tablename__ = "customer_images"

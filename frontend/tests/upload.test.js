@@ -7,10 +7,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  IMAGE_READY_EVENT,
   MAX_UPLOAD_BYTES,
   PRODUCT_PARAM,
   UPLOAD_PAGE,
   checkFileBeforeUpload,
+  imageReadyDetail,
   selectedProductId,
   targetPixels,
   uploadPageUrl,
@@ -96,4 +98,24 @@ test("selectedProductId: kein oder kaputter Parameter ergibt null", () => {
   for (const search of ["", "?", "?produkt=", "?produkt=abc", "?produkt=2.5", "?produkt=-2", "?produkt=2<script>", "?andere=2"]) {
     assert.equal(selectedProductId(search, PRODUCTS), null, search);
   }
+});
+
+test("IMAGE_READY_EVENT: Name des Ereignisses für den Warenkorb", () => {
+  assert.equal(IMAGE_READY_EVENT, "laserflow:image-ready");
+});
+
+test("imageReadyDetail: Bild-ID, Produkt, gewählte Variante und Basispreis", () => {
+  const product = { id: 2, price_cent: 2990 };
+  assert.deepEqual(imageReadyDetail({ id: 7, chosen_variant: "background_removed" }, product), {
+    imageId: 7,
+    productId: 2,
+    variant: "background_removed",
+    priceCent: 2990,
+  });
+});
+
+test("imageReadyDetail: ohne gewählte Variante ist variant null", () => {
+  const product = { id: 2, price_cent: 2990 };
+  assert.equal(imageReadyDetail({ id: 7, chosen_variant: undefined }, product).variant, null);
+  assert.equal(imageReadyDetail({ id: 7, chosen_variant: null }, product).variant, null);
 });
