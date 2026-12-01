@@ -1,4 +1,6 @@
-"""Ein- und Ausgabeformate des Moduls orders (Warenkorb, US07)."""
+"""Ein- und Ausgabeformate des Moduls orders (Warenkorb US07, Bestellhistorie US09)."""
+
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -41,3 +43,37 @@ class CartResponse(BaseModel):
     items: list[CartItemResponse]
     item_count: int
     total_cent: int
+
+
+# --------------------------------------------------------------------------- Bestellhistorie (US09)
+
+
+class OrderItemResponse(BaseModel):
+    """Eine Position einer Bestellung, mit dem Preis zum Zeitpunkt der Bestellung."""
+
+    product_id: int
+    name: str
+    quantity: int
+    unit_price_cent: int
+    line_total_cent: int
+    image: str | None
+    customer_image_id: int | None
+
+
+class OrderResponse(BaseModel):
+    """Eine Bestellung, wie der Kunde sie in "Meine Bestellungen" sieht.
+
+    ``status`` ist der gespeicherte Wert (z. B. "ordered"), ``status_label`` der Text für
+    die Anzeige (z. B. "eingegangen"). ``status_step`` ist der Schritt in der Statusleiste:
+    1 = eingegangen, 2 = in Bearbeitung, 3 = versendet, 0 = storniert.
+    """
+
+    id: int
+    ordered_at: datetime
+    status: str
+    status_label: str
+    status_step: int
+    expected_delivery: date | None
+    payment_method: str | None
+    total_cent: int
+    items: list[OrderItemResponse]
