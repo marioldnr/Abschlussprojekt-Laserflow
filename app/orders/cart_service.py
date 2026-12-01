@@ -7,7 +7,8 @@ mit der user_id des Kunden (siehe app/orders/models.py).
 Regeln:
     - nur sichtbare Produkte (ausgeblendet = wie nicht vorhanden, 404)
     - ausverkaufte Produkte können nicht neu hinzugefügt werden (409)
-    - Produkte mit Kundenbild brauchen ein Bild; das kommt mit US07 Task 3, bis dahin 422
+    - Produkte mit Kundenbild brauchen ein eigenes Bild des Kunden zu genau diesem Produkt (Task 3);
+      jedes Bild ist eine eigene Position, dasselbe Bild nochmal erhöht nur die Menge
     - Menge 1 bis 20 pro Position; dasselbe Produkt nochmal hinzufügen erhöht die Menge (höchstens 20)
     - ein Kunde sieht und ändert nur seine eigenen Positionen (fremde → 404)
 """
@@ -18,12 +19,19 @@ from sqlalchemy.orm import Session
 from app.accounts.models import User
 from app.catalog.models import Product
 from app.catalog.service import PRODUCT_TYPE_CUSTOMER_IMAGE
+from app.images.models import CustomerImage
 from app.orders.models import CartItem
 from app.orders.schemas import MAX_QUANTITY, CartItemResponse, CartResponse
 
 MSG_PRODUCT_NOT_FOUND = "Dieses Produkt gibt es nicht."
 MSG_SOLD_OUT = "Dieses Produkt ist zurzeit ausverkauft."
 MSG_NEEDS_IMAGE = "Für dieses Produkt lädst du zuerst dein eigenes Bild hoch."
+MSG_IMAGE_NOT_USABLE = "Dieses Bild passt nicht zu diesem Produkt. Bitte lade es für dieses Produkt hoch."
+MSG_NO_IMAGE_ALLOWED = "Für dieses Produkt kann kein eigenes Bild verwendet werden."
+
+# Bilder in diesem Status dürfen in den Warenkorb. Mit US06 (Bild bestätigen) wird das
+# auf den bestätigten Status eingeschränkt. Bis dahin reicht ein geprüftes Bild (US04).
+USABLE_IMAGE_STATUSES = ("uploaded", "ready")
 MSG_ITEM_NOT_FOUND = "Diese Position ist nicht in deinem Warenkorb."
 
 
@@ -59,12 +67,34 @@ class SoldOutError(CartError):
 
 
 class NeedsImageError(CartError):
-    """Produkt mit Kundenbild ohne Bild (422). Wird mit US07 Task 3 erweitert."""
+    """Produkt mit Kundenbild, aber kein Bild mitgeschickt (422)."""
 
     status_code = 422
 
     def __init__(self):
         super().__init__(MSG_NEEDS_IMAGE)
+
+
+class ImageNotUsableError(CartError):
+    """Bild fehlt, gehört jemand anderem, gehört zu einem anderen Produkt oder ist fehlgeschlagen (422).
+
+    Absichtlich eine einzige Meldung für alle Fälle: So erfährt niemand, ob es ein fremdes
+    Bild mit dieser Nummer gibt.
+    """
+
+    status_code = 422
+
+    def __init__(self):
+        super().__init__(MSG_IMAGE_NOT_USABLE)
+
+
+class NoImageAllowedError(CartError):
+    """Fertiges Produkt, aber ein Bild mitgeschickt (422)."""
+
+    status_code = 422
+
+    def __init__(self):
+        super().__init__(MSG_NO_IMAGE_ALLOWED)
 
 
 class ItemNotFoundError(CartError):
@@ -101,8 +131,9 @@ def get_cart(db: Session, user: User) -> CartResponse:
                 price_cent=product.price_cent,
                 quantity=item.quantity,
                 line_total_cent=product.price_cent * item.quantity,
-                image=product.images[0].file_path if product.images else None,
+                image=_image_for(item, product),
                 is_available=not (product.is_hidden or product.is_sold_out),
+                customer_image_id=item.customer_image_id,
             )
         )
     return CartResponse(
@@ -112,40 +143,83 @@ def get_cart(db: Session, user: User) -> CartResponse:
     )
 
 
+def _image_for(item: CartItem, product: Product) -> str | None:
+    """Bild für die Anzeige: das Kundenbild, wenn es eins gibt, sonst das erste Produktfoto."""
+    if item.customer_image_id is not None:
+        return f"/api/images/{item.customer_image_id}/original"
+    return product.images[0].file_path if product.images else None
+
+
 # --------------------------------------------------------------------------- Ändern
 
 
-def add_item(db: Session, user: User, product_id: int, quantity: int = 1) -> CartItem:
+def _check_image(db: Session, user: User, product: Product, customer_image_id: int | None) -> None:
+    """Prüft, ob Produkt und Bild zusammenpassen (US07 Task 3).
+
+    Raises:
+        NeedsImageError: Produkt mit Kundenbild, aber kein Bild.
+        NoImageAllowedError: fertiges Produkt, aber ein Bild.
+        ImageNotUsableError: Bild fehlt, ist fremd, gehört zu einem anderen Produkt oder ist fehlgeschlagen.
+    """
+    needs_image = product.product_type == PRODUCT_TYPE_CUSTOMER_IMAGE
+    if not needs_image:
+        if customer_image_id is not None:
+            raise NoImageAllowedError()
+        return
+    if customer_image_id is None:
+        raise NeedsImageError()
+    image = db.get(CustomerImage, customer_image_id)
+    if (
+        image is None
+        or image.user_id != user.id
+        or image.product_id != product.id
+        or image.status not in USABLE_IMAGE_STATUSES
+    ):
+        raise ImageNotUsableError()
+
+
+def add_item(
+    db: Session, user: User, product_id: int, quantity: int = 1, customer_image_id: int | None = None
+) -> CartItem:
     """Legt ein Produkt in den Warenkorb.
 
-    Liegt dasselbe Produkt schon drin, wird die Menge erhöht (höchstens 20), wie im
-    Frontend (addItem in cart.js).
+    Liegt dasselbe Produkt (bei Produkten mit Kundenbild: mit demselben Bild) schon drin,
+    wird die Menge erhöht (höchstens 20), wie im Frontend (addItem in cart.js).
+    Verschiedene Bilder zum selben Produkt sind getrennte Positionen.
+
+    Args:
+        customer_image_id: nur bei Produkten mit eigenem Bild, die ID aus POST /api/images.
 
     Raises:
         ProductNotFoundError: Produkt fehlt oder ist ausgeblendet.
         SoldOutError: Produkt ist ausverkauft.
-        NeedsImageError: Produkt braucht ein Kundenbild (kommt mit Task 3).
+        NeedsImageError / NoImageAllowedError / ImageNotUsableError: siehe _check_image.
     """
     product = db.get(Product, product_id)
     if product is None or product.is_hidden:
         raise ProductNotFoundError()
     if product.is_sold_out:
         raise SoldOutError()
-    if product.product_type == PRODUCT_TYPE_CUSTOMER_IMAGE:
-        raise NeedsImageError()
+    _check_image(db, user, product, customer_image_id)
 
+    same_image = (
+        CartItem.customer_image_id.is_(None)
+        if customer_image_id is None
+        else CartItem.customer_image_id == customer_image_id
+    )
     existing = db.scalar(
-        select(CartItem).where(
-            CartItem.user_id == user.id,
-            CartItem.product_id == product.id,
-            CartItem.customer_image_id.is_(None),
-        )
+        select(CartItem).where(CartItem.user_id == user.id, CartItem.product_id == product.id, same_image)
     )
     if existing:
         existing.quantity = min(existing.quantity + quantity, MAX_QUANTITY)
         item = existing
     else:
-        item = CartItem(user_id=user.id, product_id=product.id, quantity=min(quantity, MAX_QUANTITY))
+        item = CartItem(
+            user_id=user.id,
+            product_id=product.id,
+            customer_image_id=customer_image_id,
+            quantity=min(quantity, MAX_QUANTITY),
+        )
         db.add(item)
     db.commit()
     return item

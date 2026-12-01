@@ -20,6 +20,7 @@ from app.accounts import service as accounts_service  # noqa: E402
 from app.accounts.router import router as auth_router  # noqa: E402
 from app.catalog.models import Product  # noqa: E402
 from app.database import get_db, init_db  # noqa: E402
+from app.images.models import CustomerImage  # noqa: E402
 from app.orders import cart_service  # noqa: E402
 from app.orders.cart_router import router as cart_router  # noqa: E402
 
@@ -132,3 +133,22 @@ def test_foreign_item_gives_404(setup, sent_mails, anna, product_id):
     assert ben.patch(f"/api/cart/{item_id}", json={"quantity": 3}).status_code == 404
     assert ben.delete(f"/api/cart/{item_id}").status_code == 404
     assert anna.get("/api/cart").json()["item_count"] == 1
+
+
+def test_product_with_own_image(setup, anna):
+    """Gravurplatte mit eigenem Bild: ohne Bild 422, mit eigenem Bild in den Warenkorb."""
+    app, _ = setup
+    db = next(app.dependency_overrides[get_db]())
+    plate = Product(name="Gravurplatte", width_mm=100, height_mm=80, price_cent=1290, product_type="customer_image",
+                    engraving_width_mm=80, engraving_height_mm=60)
+    db.add(plate)
+    db.commit()
+    user_id = anna.get("/api/auth/me").json()["id"]
+    image = CustomerImage(user_id=user_id, product_id=plate.id, original_path="customer-images/1-x.png")
+    db.add(image)
+    db.commit()
+
+    assert anna.post("/api/cart", json={"product_id": plate.id}).status_code == 422
+    cart = anna.post("/api/cart", json={"product_id": plate.id, "customer_image_id": image.id}).json()
+    assert cart["items"][0]["customer_image_id"] == image.id
+    assert cart["items"][0]["image"] == f"/api/images/{image.id}/original"

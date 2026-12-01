@@ -165,11 +165,12 @@ function forgetBrowserCart() {
  * Nicht angemeldet → Anmeldefenster, danach geht es auf dieser Seite weiter.
  * @param {number} productId
  * @param {number} [quantity=1]
+ * @param {number|null} [customerImageId=null] eigenes Bild (nur bei Produkten mit Kundenbild)
  * @returns {Promise<boolean>} true, wenn das Produkt im Warenkorb liegt
  */
-export async function addToCart(productId, quantity = 1) {
+export async function addToCart(productId, quantity = 1, customerImageId = null) {
   if (!loggedIn && !(await requireLogin())) return false;
-  const ok = await apply(() => addCartItem(productId, quantity));
+  const ok = await apply(() => addCartItem(productId, quantity, { customerImageId }));
   openCart();
   if (ok) bumpIcon();
   return ok;
