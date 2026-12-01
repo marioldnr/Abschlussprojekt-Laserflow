@@ -12,3 +12,6 @@ httpx>=0.27
 # Bildprüfung (US04 Task 3): Bilder öffnen und messen
 pillow>=10.0
 numpy>=1.26
+# Hintergrund entfernen (US05): KI-Modell u2net läuft lokal. Das Modell (ca. 176 MB) wird
+# beim ersten Freistellen nach ~/.u2net geladen, nicht ins Repo. Tests brauchen rembg nicht.
+rembg[cpu]>=2.0.60

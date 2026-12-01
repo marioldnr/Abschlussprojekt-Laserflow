@@ -4,6 +4,7 @@ Datenbank im Arbeitsspeicher (Fixture ``db`` aus conftest.py), Bilder im Test-Or
 """
 
 import io
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -234,3 +235,381 @@ def test_product_without_engraving_area_is_rejected_before_file_check(db, user, 
         service.upload_image(db, user, product.id, b"")  # leere Datei: Produkt wird zuerst geprüft
     assert error.value.status_code == 404
     assert error.value.detail == "Für dieses Produkt ist kein Bild-Upload möglich."
+
+
+# --------------------------------------------------------------------------- Hintergrund entfernen (US05)
+
+from app.images import background  # noqa: E402
+
+
+def fake_model(share: float):
+    """Ersetzt das KI-Modell: Motiv deckt die oberen ``share`` Anteile ab, der Rest ist transparent."""
+    def run(content: bytes):
+        width, height = Image.open(io.BytesIO(content)).size
+        alpha = np.zeros(width * height, dtype=np.uint8)
+        alpha[: round(share * width * height)] = 255
+        rgba = np.zeros((height, width, 4), dtype=np.uint8)
+        rgba[..., 3] = alpha.reshape(height, width)
+        return Image.fromarray(rgba, mode="RGBA")
+
+    return run
+
+
+@pytest.fixture
+def model(monkeypatch):
+    """Standard: Motiv mit 50 % Anteil. Tests können ``model`` durch einen anderen Fake ersetzen."""
+    monkeypatch.setattr(background, "_run_model", fake_model(0.5))
+
+
+def test_motif_is_saved_and_chosen(db, user, product, model, local_uploads):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+
+    outcome = service.remove_background_for(db, user, image.id)
+
+    assert outcome.motif_found is True
+    assert outcome.message is None
+    assert outcome.image.background_removed_path.startswith(f"customer-images/{user.id}-")
+    assert outcome.image.background_removed_path.endswith("-freigestellt.png")
+    assert (Path(local_uploads) / outcome.image.background_removed_path).read_bytes().startswith(PNG_HEADER)
+    assert outcome.image.chosen_variant == service.VARIANT_BACKGROUND_REMOVED
+    assert outcome.image.status == service.STATUS_READY
+
+
+def test_original_stays_saved_after_removal(db, user, product, model, local_uploads):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    service.remove_background_for(db, user, image.id)
+    assert (Path(local_uploads) / image.original_path).read_bytes() == GOOD_PNG
+
+
+def test_no_motif_keeps_original_with_message(db, user, product, monkeypatch):
+    monkeypatch.setattr(background, "_run_model", fake_model(0.0))
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    outcome = service.remove_background_for(db, user, image.id)
+
+    assert outcome.motif_found is False
+    assert outcome.message == service.MSG_NO_MOTIF
+    assert outcome.image.background_removed_path is None
+    assert outcome.image.chosen_variant == service.VARIANT_ORIGINAL
+    assert outcome.image.status == service.STATUS_READY
+
+
+def test_model_error_gives_503_and_keeps_original(db, user, product, monkeypatch):
+    def broken(content):
+        raise RuntimeError("Modell kaputt")
+
+    monkeypatch.setattr(background, "_run_model", broken)
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+
+    with pytest.raises(service.BackgroundRemovalError) as error:
+        service.remove_background_for(db, user, image.id)
+
+    assert error.value.status_code == 503
+    assert error.value.detail == service.MSG_BACKGROUND_UNAVAILABLE
+    db.refresh(image)
+    assert image.chosen_variant == service.VARIANT_ORIGINAL
+    assert image.background_removed_path is None
+
+
+def test_missing_model_package_gives_503(db, user, product, monkeypatch):
+    """Ohne installiertes rembg kommt ein ImportError; das ist für den Kunden dasselbe: 503."""
+    monkeypatch.setitem(sys.modules, "rembg", None)
+    monkeypatch.setattr(background, "_session", None)
+    monkeypatch.setattr(background, "_remove", None)
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+
+    with pytest.raises(service.BackgroundRemovalError):
+        service.remove_background_for(db, user, image.id)
+
+
+def test_foreign_image_is_not_processed(db, user, other_user, product, model):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    with pytest.raises(service.ImageNotFoundError):
+        service.remove_background_for(db, other_user, image.id)
+
+
+def test_unknown_image_is_not_processed(db, user, model):
+    with pytest.raises(service.ImageNotFoundError):
+        service.remove_background_for(db, user, 12345)
+
+
+def test_second_run_replaces_old_file(db, user, product, model, local_uploads):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    first = service.remove_background_for(db, user, image.id).image.background_removed_path
+    second = service.remove_background_for(db, user, image.id).image.background_removed_path
+
+    assert first != second
+    assert not (Path(local_uploads) / first).exists()
+    assert (Path(local_uploads) / second).exists()
+
+
+def test_second_run_without_motif_removes_old_file(db, user, product, monkeypatch, local_uploads):
+    monkeypatch.setattr(background, "_run_model", fake_model(0.5))
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    old = service.remove_background_for(db, user, image.id).image.background_removed_path
+
+    monkeypatch.setattr(background, "_run_model", fake_model(0.0))
+    outcome = service.remove_background_for(db, user, image.id)
+
+    assert outcome.image.background_removed_path is None
+    assert outcome.image.chosen_variant == service.VARIANT_ORIGINAL
+    assert not (Path(local_uploads) / old).exists()
+
+
+# --------------------------------------------------------------------------- Variante wählen (US05)
+
+
+def test_set_variant_original_is_always_allowed(db, user, product):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    assert service.set_variant(db, user, image.id, service.VARIANT_ORIGINAL).chosen_variant == "original"
+
+
+def test_set_variant_background_removed_after_motif(db, user, product, model):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    service.remove_background_for(db, user, image.id)
+    service.set_variant(db, user, image.id, service.VARIANT_ORIGINAL)
+    assert service.set_variant(db, user, image.id, service.VARIANT_BACKGROUND_REMOVED).chosen_variant == (
+        "background_removed"
+    )
+
+
+def test_set_variant_background_removed_without_file_gives_409(db, user, product):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    with pytest.raises(service.NoBackgroundRemovedError) as error:
+        service.set_variant(db, user, image.id, service.VARIANT_BACKGROUND_REMOVED)
+    assert error.value.status_code == 409
+    assert image.chosen_variant is None
+
+
+@pytest.mark.parametrize("variant", ["processed", "", "ORIGINAL"])
+def test_set_variant_unknown_gives_422(db, user, product, variant):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    with pytest.raises(service.VariantError) as error:
+        service.set_variant(db, user, image.id, variant)
+    assert error.value.status_code == 422
+    assert error.value.detail == [{"loc": ["body", "variant"], "msg": service.MSG_VARIANT}]
+
+
+def test_set_variant_foreign_image_is_not_found(db, user, other_user, product):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    with pytest.raises(service.ImageNotFoundError):
+        service.set_variant(db, other_user, image.id, service.VARIANT_ORIGINAL)
+
+
+def test_background_removed_file_returns_png(db, user, product, model):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    outcome = service.remove_background_for(db, user, image.id)
+    content, content_type = service.background_removed_file(outcome.image)
+    assert content.startswith(PNG_HEADER)
+    assert content_type == "image/png"
+
+
+def test_background_removed_file_without_path_is_not_found(db, user, product):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    with pytest.raises(service.ImageNotFoundError):
+        service.background_removed_file(image)
+
+
+# --------------------------------------------------------------------------- Auswahl per Klick (US05, Erweiterung)
+
+from app.images import selection  # noqa: E402
+
+
+@pytest.fixture
+def fake_sam(monkeypatch):
+    """SAM-Ersatz: Der Klick markiert die Bildhälfte, auf der er liegt (kein echtes Modell)."""
+
+    def encode(img):
+        height, width = np.asarray(img).shape[:2]
+        return selection.Encoding(embedding=np.zeros((1, 1, 1, 1), np.float32), transform=np.eye(3), size=(height, width))
+
+    def decode(encoding, x_px, y_px):
+        height, width = encoding.size
+        mask = np.zeros((height, width), dtype=bool)
+        if x_px < width / 2:
+            mask[:, : width // 2] = True
+        else:
+            mask[:, width // 2 :] = True
+        return mask
+
+    monkeypatch.setattr(selection, "_encode", encode)
+    monkeypatch.setattr(selection, "_decode", decode)
+    selection._cache.clear()
+
+
+LEFT = selection.SelectionPoint(0.2, 0.5, keep=True)
+
+
+def test_selection_saves_new_cutout_and_deletes_old(db, user, product, model, fake_sam, local_uploads):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    old = service.remove_background_for(db, user, image.id).image.background_removed_path
+
+    outcome = service.apply_selection_for(db, user, image.id, [LEFT])
+
+    assert outcome.motif_found is True
+    assert outcome.message is None
+    assert outcome.image.background_removed_path != old
+    assert outcome.image.chosen_variant == service.VARIANT_BACKGROUND_REMOVED
+    assert (Path(local_uploads) / outcome.image.background_removed_path).read_bytes().startswith(PNG_HEADER)
+    assert not (Path(local_uploads) / old).exists()
+
+
+def test_empty_selection_is_automatic_cutout(db, user, product, model, fake_sam):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    outcome = service.apply_selection_for(db, user, image.id, [])
+
+    assert outcome.motif_found is True
+    assert outcome.image.chosen_variant == service.VARIANT_BACKGROUND_REMOVED
+
+
+def test_selection_that_leaves_nothing_gives_422_and_keeps_old_cutout(db, user, product, monkeypatch, fake_sam, local_uploads):
+    monkeypatch.setattr(background, "_run_model", fake_model(0.5))
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    old = service.remove_background_for(db, user, image.id).image.background_removed_path
+
+    # Dieselbe Hälfte behalten und entfernen: es bleibt nichts übrig
+    monkeypatch.setattr(background, "_run_model", fake_model(0.0))
+    with pytest.raises(service.EmptySelectionError) as error:
+        service.apply_selection_for(db, user, image.id, [LEFT, selection.SelectionPoint(0.2, 0.5, keep=False)])
+
+    assert error.value.status_code == 422
+    assert error.value.detail == [{"loc": ["body", "points"], "msg": service.MSG_EMPTY_SELECTION}]
+    db.refresh(image)
+    assert image.background_removed_path == old  # unverändert
+    assert (Path(local_uploads) / old).exists()
+
+
+def test_selection_model_error_gives_503_and_original_chosen(db, user, product, monkeypatch, fake_sam):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+
+    def broken(*args):
+        raise RuntimeError("SAM kaputt")
+
+    monkeypatch.setattr(selection, "_decode", broken)
+
+    with pytest.raises(service.BackgroundRemovalError) as error:
+        service.apply_selection_for(db, user, image.id, [LEFT])
+
+    assert error.value.status_code == 503
+    db.refresh(image)
+    assert image.chosen_variant == service.VARIANT_ORIGINAL
+
+
+def test_selection_for_foreign_image_is_not_found(db, user, other_user, product, model, fake_sam):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    with pytest.raises(service.ImageNotFoundError):
+        service.apply_selection_for(db, other_user, image.id, [LEFT])
+
+
+def test_selection_for_unknown_image_is_not_found(db, user, model, fake_sam):
+    with pytest.raises(service.ImageNotFoundError):
+        service.apply_selection_for(db, user, 12345, [LEFT])
+
+
+def test_original_is_read_from_storage_only_once(db, user, product, monkeypatch):
+    """Zwischenspeicher: Bei der Auswahl per Klick wird das Original nicht bei jedem Klick neu geladen."""
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    calls = []
+    real_read = service.storage.read_file
+
+    def counting_read(key):
+        calls.append(key)
+        return real_read(key)
+
+    monkeypatch.setattr(service.storage, "read_file", counting_read)
+    first, _ = service.original_file(image)
+    second, _ = service.original_file(image)
+
+    assert first == second == GOOD_PNG
+    assert calls == [image.original_path]
+
+
+def test_original_cache_keeps_only_the_newest(db, user, product, monkeypatch):
+    monkeypatch.setattr(service, "ORIGINAL_CACHE_SIZE", 2)
+    monkeypatch.setattr(service, "_original_cache", service.OrderedDict())
+    images = [service.upload_image(db, user, product.id, GOOD_PNG).image for _ in range(3)]
+    for image in images:
+        service.original_file(image)
+
+    assert list(service._original_cache) == [images[1].original_path, images[2].original_path]
+
+
+# --------------------------------------------------------------------------- Löschfrist (Datenschutz)
+
+from datetime import datetime, timedelta  # noqa: E402
+
+from app.orders.models import CartItem, OrderItem  # noqa: E402
+
+
+def make_old(db, image, days):
+    """Setzt das Upload-Datum ``days`` Tage zurück."""
+    image.created_at = datetime.now() - timedelta(days=days)
+    db.commit()
+
+
+def test_image_older_than_retention_is_deleted(db, user, product, local_uploads):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    make_old(db, image, service.IMAGE_RETENTION_DAYS + 1)
+
+    assert service.purge_expired_images(db) == 1
+
+    db.refresh(image)
+    assert image.status == service.STATUS_DELETED
+    assert not (Path(local_uploads) / image.original_path).exists()
+    with pytest.raises(service.ImageNotFoundError):
+        service.get_own_image(db, user, image.id)
+
+
+def test_image_younger_than_retention_stays(db, user, product, local_uploads):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    make_old(db, image, service.IMAGE_RETENTION_DAYS - 1)
+
+    assert service.purge_expired_images(db) == 0
+    assert (Path(local_uploads) / image.original_path).exists()
+
+
+def test_cutout_is_deleted_too(db, user, product, local_uploads, monkeypatch):
+    monkeypatch.setattr(background, "_run_model", fake_model(0.5))
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    cutout = service.remove_background_for(db, user, image.id).image.background_removed_path
+    make_old(db, image, service.IMAGE_RETENTION_DAYS + 1)
+
+    service.purge_expired_images(db)
+
+    db.refresh(image)
+    assert image.background_removed_path is None
+    assert not (Path(local_uploads) / cutout).exists()
+
+
+def test_image_in_cart_stays(db, user, product, local_uploads):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    db.add(CartItem(user_id=user.id, product_id=product.id, customer_image_id=image.id))
+    make_old(db, image, 30)
+
+    assert service.purge_expired_images(db) == 0
+    assert (Path(local_uploads) / image.original_path).exists()
+
+
+def test_image_in_order_stays(db, user, product, local_uploads):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    db.add(OrderItem(order_id=1, product_id=product.id, customer_image_id=image.id, unit_price_cent=1290))
+    make_old(db, image, 30)
+
+    assert service.purge_expired_images(db) == 0
+
+
+def test_upload_cleans_up_expired_images(db, user, product, local_uploads):
+    old = service.upload_image(db, user, product.id, GOOD_PNG).image
+    make_old(db, old, service.IMAGE_RETENTION_DAYS + 1)
+
+    service.upload_image(db, user, product.id, GOOD_PNG)
+
+    db.refresh(old)
+    assert old.status == service.STATUS_DELETED
+
+
+def test_upload_still_works_when_cleanup_fails(db, user, product, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("Speicher weg")
+
+    monkeypatch.setattr(service, "purge_expired_images", broken)
+    assert service.upload_image(db, user, product.id, GOOD_PNG).image.id is not None

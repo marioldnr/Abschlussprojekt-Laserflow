@@ -24,7 +24,7 @@ from app.accounts import service as accounts_service  # noqa: E402
 from app.accounts.router import router as auth_router  # noqa: E402
 from app.catalog.models import Product  # noqa: E402
 from app.database import get_db, init_db  # noqa: E402
-from app.images import service  # noqa: E402
+from app.images import background, selection, service  # noqa: E402
 from app.images.router import router as images_router  # noqa: E402
 
 PASSWORD = "geheim123"
@@ -124,7 +124,15 @@ def upload(client, product_id, content=PNG):
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("post", "/api/images?product_id=1"), ("get", "/api/images/1"), ("get", "/api/images/1/original")],
+    [
+        ("post", "/api/images?product_id=1"),
+        ("get", "/api/images/1"),
+        ("get", "/api/images/1/original"),
+        ("post", "/api/images/1/remove-background"),
+        ("get", "/api/images/1/background-removed"),
+        ("put", "/api/images/1/variant"),
+        ("put", "/api/images/1/selection"),
+    ],
 )
 def test_without_login_gives_401(setup, method, path):
     app, _ = setup
@@ -230,3 +238,257 @@ def test_product_without_engraving_area_gives_404(setup, anna):
     response = upload(anna, plain.id)
     assert response.status_code == 404
     assert response.json()["detail"] == "Für dieses Produkt ist kein Bild-Upload möglich."
+
+
+# --------------------------------------------------------------------------- Hintergrund entfernen (US05)
+
+
+def fake_model(share: float):
+    """Ersetzt das KI-Modell: Motiv deckt die oberen ``share`` Anteile ab, der Rest ist transparent."""
+    def run(content: bytes):
+        width, height = Image.open(io.BytesIO(content)).size
+        alpha = np.zeros(width * height, dtype=np.uint8)
+        alpha[: round(share * width * height)] = 255
+        rgba = np.zeros((height, width, 4), dtype=np.uint8)
+        rgba[..., 3] = alpha.reshape(height, width)
+        return Image.fromarray(rgba, mode="RGBA")
+
+    return run
+
+
+@pytest.fixture
+def model(monkeypatch):
+    """Standard: Motiv mit 50 % Anteil. Tests setzen mit monkeypatch eigene Fakes."""
+    monkeypatch.setattr(background, "_run_model", fake_model(0.5))
+
+
+def remove_background(client, image_id):
+    return client.post(f"/api/images/{image_id}/remove-background")
+
+
+def test_remove_background_with_motif(anna, product_id, model):
+    image_id = upload(anna, product_id).json()["id"]
+    response = remove_background(anna, image_id)
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["motif_found"] is True
+    assert data["message"] is None
+    assert data["chosen_variant"] == "background_removed"
+    assert data["background_removed_url"] == f"/api/images/{image_id}/background-removed"
+    assert data["original_url"] == f"/api/images/{image_id}/original"
+    assert "background_removed_path" not in data  # Speicher-Schlüssel bleibt intern
+    assert data["status"] == "ready"
+
+
+def test_background_removed_is_png_and_original_stays(anna, product_id, model):
+    image_id = upload(anna, product_id).json()["id"]
+    remove_background(anna, image_id)
+
+    cut_out = anna.get(f"/api/images/{image_id}/background-removed")
+    assert cut_out.status_code == 200
+    assert cut_out.headers["content-type"] == "image/png"
+    assert cut_out.content.startswith(b"\x89PNG")
+    assert anna.get(f"/api/images/{image_id}/original").content == PNG
+
+
+def test_remove_background_without_motif_gives_200_with_message(anna, product_id, monkeypatch):
+    monkeypatch.setattr(background, "_run_model", fake_model(0.0))
+    image_id = upload(anna, product_id).json()["id"]
+    data = remove_background(anna, image_id).json()
+
+    assert data["motif_found"] is False
+    assert data["message"] == service.MSG_NO_MOTIF
+    assert data["background_removed_url"] is None
+    assert data["chosen_variant"] == "original"
+    assert anna.get(f"/api/images/{image_id}/background-removed").status_code == 404
+
+
+def test_model_error_gives_503_and_original_stays_chosen(anna, product_id, monkeypatch):
+    def broken(content):
+        raise RuntimeError("Modell kaputt")
+
+    monkeypatch.setattr(background, "_run_model", broken)
+    image_id = upload(anna, product_id).json()["id"]
+
+    response = remove_background(anna, image_id)
+    assert response.status_code == 503
+    assert response.json()["detail"] == service.MSG_BACKGROUND_UNAVAILABLE
+    assert anna.get(f"/api/images/{image_id}").json()["chosen_variant"] == "original"
+
+
+def test_remove_background_for_foreign_or_unknown_image_gives_404(setup, sent_mails, anna, product_id, model):
+    app, _ = setup
+    image_id = upload(anna, product_id).json()["id"]
+    ben = login_as(app, sent_mails, "ben@example.de")
+
+    assert remove_background(ben, image_id).status_code == 404
+    assert remove_background(anna, 999).status_code == 404
+    assert ben.get(f"/api/images/{image_id}/background-removed").status_code == 404
+
+
+def test_background_removed_without_path_gives_404(anna, product_id):
+    image_id = upload(anna, product_id).json()["id"]
+    assert anna.get(f"/api/images/{image_id}/background-removed").status_code == 404
+
+
+def test_put_variant_original_and_background_removed(anna, product_id, model):
+    image_id = upload(anna, product_id).json()["id"]
+    remove_background(anna, image_id)
+
+    chosen = anna.put(f"/api/images/{image_id}/variant", json={"variant": "original"})
+    assert chosen.status_code == 200
+    assert chosen.json()["chosen_variant"] == "original"
+
+    chosen = anna.put(f"/api/images/{image_id}/variant", json={"variant": "background_removed"})
+    assert chosen.status_code == 200
+    assert chosen.json()["chosen_variant"] == "background_removed"
+    assert anna.get(f"/api/images/{image_id}").json()["chosen_variant"] == "background_removed"
+
+
+def test_put_unknown_variant_gives_422(anna, product_id):
+    image_id = upload(anna, product_id).json()["id"]
+    response = anna.put(f"/api/images/{image_id}/variant", json={"variant": "processed"})
+    assert response.status_code == 422
+    assert response.json()["detail"] == [{"loc": ["body", "variant"], "msg": service.MSG_VARIANT}]
+
+
+def test_put_background_removed_without_cutout_gives_409(anna, product_id):
+    image_id = upload(anna, product_id).json()["id"]
+    response = anna.put(f"/api/images/{image_id}/variant", json={"variant": "background_removed"})
+    assert response.status_code == 409
+    assert response.json()["detail"] == service.MSG_NO_BACKGROUND_REMOVED
+
+
+def test_put_variant_foreign_image_gives_404(setup, sent_mails, anna, product_id):
+    app, _ = setup
+    image_id = upload(anna, product_id).json()["id"]
+    ben = login_as(app, sent_mails, "ben@example.de")
+    assert ben.put(f"/api/images/{image_id}/variant", json={"variant": "original"}).status_code == 404
+
+
+def test_second_remove_background_replaces_cutout(anna, product_id, model, tmp_path):
+    image_id = upload(anna, product_id).json()["id"]
+    first = remove_background(anna, image_id).json()["background_removed_url"]
+    second = remove_background(anna, image_id).json()["background_removed_url"]
+    assert first == second  # gleiche Adresse, die Datei dahinter ist neu
+    assert anna.get(second).status_code == 200
+
+
+# --------------------------------------------------------------------------- Auswahl per Klick (US05, Erweiterung)
+
+
+@pytest.fixture
+def fake_sam(monkeypatch):
+    """SAM-Ersatz: Der Klick markiert die Bildhälfte, auf der er liegt (kein echtes Modell)."""
+
+    def encode(img):
+        height, width = np.asarray(img).shape[:2]
+        return selection.Encoding(embedding=np.zeros((1, 1, 1, 1), np.float32), transform=np.eye(3), size=(height, width))
+
+    def decode(encoding, x_px, y_px):
+        height, width = encoding.size
+        mask = np.zeros((height, width), dtype=bool)
+        if x_px < width / 2:
+            mask[:, : width // 2] = True
+        else:
+            mask[:, width // 2 :] = True
+        return mask
+
+    monkeypatch.setattr(selection, "_encode", encode)
+    monkeypatch.setattr(selection, "_decode", decode)
+    selection._cache.clear()
+
+
+def select(client, image_id, points):
+    return client.put(f"/api/images/{image_id}/selection", json={"points": points})
+
+
+LEFT = {"x": 0.2, "y": 0.5, "keep": True}
+
+
+def test_selection_gives_cutout_and_response(anna, product_id, model, fake_sam):
+    image_id = upload(anna, product_id).json()["id"]
+    response = select(anna, image_id, [LEFT])
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["motif_found"] is True
+    assert data["message"] is None
+    assert data["chosen_variant"] == "background_removed"
+    assert data["background_removed_url"] == f"/api/images/{image_id}/background-removed"
+    assert "background_removed_path" not in data
+    assert anna.get(data["background_removed_url"]).headers["content-type"] == "image/png"
+
+
+def test_selection_without_keep_flag_means_keep(anna, product_id, model, fake_sam):
+    image_id = upload(anna, product_id).json()["id"]
+    response = select(anna, image_id, [{"x": 0.2, "y": 0.5}])
+    assert response.status_code == 200
+
+
+def test_empty_points_give_automatic_cutout(anna, product_id, model, fake_sam):
+    image_id = upload(anna, product_id).json()["id"]
+    response = select(anna, image_id, [])
+    assert response.status_code == 200
+    assert response.json()["motif_found"] is True
+
+
+def test_selection_that_leaves_nothing_gives_422(anna, product_id, monkeypatch, fake_sam):
+    monkeypatch.setattr(background, "_run_model", fake_model(0.0))
+    image_id = upload(anna, product_id).json()["id"]
+    # Dieselbe Hälfte behalten und entfernen: es bleibt nichts übrig
+    response = select(anna, image_id, [LEFT, {"x": 0.2, "y": 0.5, "keep": False}])
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == [{"loc": ["body", "points"], "msg": service.MSG_EMPTY_SELECTION}]
+
+
+@pytest.mark.parametrize(
+    "points",
+    [
+        [{"x": 1.5, "y": 0.5}],  # über den Rand
+        [{"x": 0.5, "y": -0.1}],  # unter Null
+        [{"x": 0.5}],  # y fehlt
+    ],
+)
+def test_invalid_coordinates_give_422(anna, product_id, model, fake_sam, points):
+    image_id = upload(anna, product_id).json()["id"]
+    assert select(anna, image_id, points).status_code == 422
+
+
+def test_more_than_20_points_give_422(anna, product_id, model, fake_sam):
+    image_id = upload(anna, product_id).json()["id"]
+    response = select(anna, image_id, [LEFT] * (selection.MAX_POINTS + 1))
+    assert response.status_code == 422
+
+
+def test_selection_for_foreign_or_unknown_image_gives_404(setup, sent_mails, anna, product_id, model, fake_sam):
+    app, _ = setup
+    image_id = upload(anna, product_id).json()["id"]
+    ben = login_as(app, sent_mails, "ben@example.de")
+
+    assert select(ben, image_id, [LEFT]).status_code == 404
+    assert select(anna, 999, [LEFT]).status_code == 404
+
+
+def test_selection_model_error_gives_503_and_original_chosen(anna, product_id, monkeypatch, fake_sam):
+    def broken(*args):
+        raise RuntimeError("SAM kaputt")
+
+    monkeypatch.setattr(selection, "_decode", broken)
+    image_id = upload(anna, product_id).json()["id"]
+
+    response = select(anna, image_id, [LEFT])
+    assert response.status_code == 503
+    assert response.json()["detail"] == service.MSG_BACKGROUND_UNAVAILABLE
+    assert anna.get(f"/api/images/{image_id}").json()["chosen_variant"] == "original"
+
+
+def test_original_may_be_cached_by_the_browser(anna, product_id):
+    """Das Original ändert sich nie; der Browser muss es bei jedem Klick der Auswahl nicht neu laden."""
+    image_id = upload(anna, product_id).json()["id"]
+
+    response = anna.get(f"/api/images/{image_id}/original")
+
+    assert response.headers["cache-control"] == "private, max-age=3600"

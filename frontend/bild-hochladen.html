@@ -21,6 +21,7 @@
   <!-- Nur für diese Seite (shop.css liefert .visually-hidden und die Preishinweise des Shops) -->
   <link rel="stylesheet" href="css/shop.css">
   <link rel="stylesheet" href="css/bild-hochladen.css">
+  <link rel="stylesheet" href="css/bild-vorschau.css">
   <script type="module" src="js/bild-hochladen.js"></script>
 </head>
 
@@ -115,7 +116,7 @@
           <!-- Ergebnis der Prüfung (füllt bild-hochladen.js) -->
           <div class="upload-result" id="upload-result" hidden>
             <figure class="upload-result-image">
-              <img id="result-image" alt="">
+              <div id="bild-vorschau" class="bild-vorschau"></div>
             </figure>
             <div class="upload-result-body">
               <p class="upload-result-product" id="result-product"></p>
@@ -123,7 +124,6 @@
               <p class="alert alert-success" id="result-success">Dein Bild eignet sich für die Gravur.</p>
               <ul class="alert alert-info upload-warnings" id="result-warnings" hidden></ul>
               <p class="alert alert-info" id="result-upscale" hidden>Dein Bild ist etwas klein. Unsere KI vergrößert es vor der Gravur.</p>
-              <p class="upload-next">Im nächsten Schritt entfernt unsere KI den Hintergrund (folgt in Kürze).</p>
               <button class="button button-ghost" type="button" id="result-again">Anderes Bild wählen</button>
             </div>
           </div>
