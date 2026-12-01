@@ -16,6 +16,7 @@ from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from app import config  # noqa: E402
 from app.accounts import service as accounts_service  # noqa: E402
 from app.accounts.router import router as auth_router  # noqa: E402
 from app.catalog.models import Product  # noqa: E402
@@ -40,6 +41,13 @@ def order_body(**changes) -> dict:
     body = {"shipping": dict(ADDRESS), "billing_same_as_shipping": True, "payment_method": "paypal"}
     body.update(changes)
     return body
+
+
+@pytest.fixture(autouse=True)
+def upload_dir(tmp_path, monkeypatch):
+    """Seit US09 erstellt jede Bestellung eine Rechnung: in einen Wegwerf-Ordner statt nach uploads/."""
+    monkeypatch.setattr(config, "UPLOAD_DIR", str(tmp_path))
+    return tmp_path
 
 
 @pytest.fixture

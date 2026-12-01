@@ -11,8 +11,31 @@ import { requestJson } from "./api-client.js";
 /** Die drei Schritte der Statusleiste laut US09. */
 export const STATUS_STEPS = ["eingegangen", "in Bearbeitung", "versendet"];
 
-/** Anzeige der Zahlungsarten (gespeichert werden "paypal" und "bank"). */
-export const PAYMENT_LABELS = { paypal: "PayPal", bank: "Banküberweisung" };
+/**
+ * Anzeige der Zahlungsarten. Der Bestellabschluss speichert "paypal" und "bank_transfer"
+ * (order_service.PAYMENT_METHODS); "bank" bleibt für ältere Testdaten erhalten.
+ */
+export const PAYMENT_LABELS = { paypal: "PayPal", bank_transfer: "Banküberweisung", bank: "Banküberweisung" };
+
+/**
+ * Links zur Rechnung (US09 Task 3). Das Backend liefert invoice_url (z. B. "/api/orders/42/invoice").
+ * @param {{ invoice_url?: string|null }} order
+ * @returns {{ view: string, download: string } | null} null, wenn es (noch) keine Rechnung gibt
+ */
+export function invoiceLinks(order) {
+  if (!order?.invoice_url) return null;
+  return { view: order.invoice_url, download: `${order.invoice_url}?download=true` };
+}
+
+/**
+ * Überschrift einer Bestellung: Bestellnummer wie in der Bestätigung (z. B. "LF-000042").
+ * Fehlt sie (ältere Antwort), die interne Nummer.
+ * @param {{ id: number, order_number?: string }} order
+ * @returns {string}
+ */
+export function orderTitle(order) {
+  return order.order_number ? `Bestellung ${order.order_number}` : `Bestellung Nr. ${order.id}`;
+}
 
 /**
  * Holt die Bestellungen des angemeldeten Kunden, neueste zuerst.

@@ -77,3 +77,7 @@ class OrderResponse(BaseModel):
     payment_method: str | None
     total_cent: int
     items: list[OrderItemResponse]
+    # Ergänzt mit US09 Task 3 (Sita): Bestellnummer wie in der Bestätigung (z. B. "LF-000042")
+    # und Adresse der Rechnung als PDF (herunterladen mit ?download=true)
+    order_number: str = ""
+    invoice_url: str | None = None

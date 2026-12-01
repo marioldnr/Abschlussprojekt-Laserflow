@@ -119,6 +119,18 @@ export function formatDeliveryDate(isoDate) {
 }
 
 /**
+ * Adresse der Rechnung als PDF (US09 Task 3).
+ * Ohne download öffnet der Browser das PDF (ansehen und drucken), mit download wird es gespeichert.
+ * @param {number|string} orderId
+ * @param {{ download?: boolean }} [options]
+ * @returns {string} z. B. "/api/orders/42/invoice" oder "/api/orders/42/invoice?download=true"
+ */
+export function invoiceUrl(orderId, { download = false } = {}) {
+  const base = `/api/orders/${encodeURIComponent(orderId)}/invoice`;
+  return download ? `${base}?download=true` : base;
+}
+
+/**
  * Bestellung abschließen.
  * @param {object} payload Ergebnis von buildOrderPayload()
  * @param {{ request?: Function }} [options] nur für Tests austauschbar

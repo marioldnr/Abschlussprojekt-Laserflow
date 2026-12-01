@@ -45,3 +45,26 @@ test("paymentLabel: PayPal, Banküberweisung, unbekannt", () => {
   assert.equal(paymentLabel("bank"), "Banküberweisung");
   assert.equal(paymentLabel(null), "–");
 });
+
+// --------------------------------------------------------------------------- US09 Task 3 (Rechnung)
+
+import { invoiceLinks, orderTitle } from "../js/modules/orders.js";
+
+test("paymentLabel: bank_transfer (gespeicherter Wert des Bestellabschlusses) ist Banküberweisung", () => {
+  assert.equal(paymentLabel("bank_transfer"), "Banküberweisung");
+  assert.equal(paymentLabel("paypal"), "PayPal");
+});
+
+test("invoiceLinks: Ansehen und Herunterladen aus invoice_url, ohne Rechnung null", () => {
+  assert.deepEqual(invoiceLinks({ invoice_url: "/api/orders/42/invoice" }), {
+    view: "/api/orders/42/invoice",
+    download: "/api/orders/42/invoice?download=true",
+  });
+  assert.equal(invoiceLinks({ invoice_url: null }), null);
+  assert.equal(invoiceLinks({}), null);
+});
+
+test("orderTitle: Bestellnummer, sonst interne Nummer", () => {
+  assert.equal(orderTitle({ id: 42, order_number: "LF-000042" }), "Bestellung LF-000042");
+  assert.equal(orderTitle({ id: 42 }), "Bestellung Nr. 42");
+});

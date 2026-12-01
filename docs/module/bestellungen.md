@@ -12,7 +12,8 @@ Ein Kunde sieht seine Bestellungen mit Status und voraussichtlichem Lieferdatum,
 | Story | Titel | Status |
 |---|---|---|
 | US09 | Bestellhistorie ansehen | in Arbeit (Task 1 Bestellungen abrufen, Task 2 Seite „Meine Bestellungen“ umgesetzt) |
-| US07 | Warenkorb und Bestellabschluss | Bestellabschluss (#87) in Arbeit bei Sita |
+| US07 | Warenkorb und Bestellabschluss | Bestellabschluss (#87) umgesetzt (Sita), siehe `bestellung.md` |
+| US09 | Rechnung (Task 3, #94) | umgesetzt (Sita), siehe `rechnung.md` |
 
 ## Ablauf
 
@@ -25,7 +26,7 @@ Ein Kunde sieht seine Bestellungen mit Status und voraussichtlichem Lieferdatum,
 
 1. Erreichbar über das Benutzermenü oben rechts → „Meine Bestellungen“ (`frontend/bestellungen.html`).
 2. Nicht angemeldet → Anmeldefenster aus US03, danach zurück auf die Seite.
-3. `js/bestellungen.js` lädt die Bestellungen über `getOrders()` (`js/modules/orders.js`) und zeigt pro Bestellung eine Karte: Nummer, Bestelldatum, Status, Statusleiste (eingegangen → in Bearbeitung → versendet), Lieferdatum, Produkte mit Bild, Zahlungsart und Gesamtbetrag.
+3. `js/bestellungen.js` lädt die Bestellungen über `getOrders()` (`js/modules/orders.js`) und zeigt pro Bestellung eine Karte: Bestellnummer (z. B. `LF-000042`), Bestelldatum, Status, Statusleiste (eingegangen → in Bearbeitung → versendet), Lieferdatum, Produkte mit Bild, Zahlungsart und Gesamtbetrag. Darunter (US09 Task 3): „Details ansehen“ (`bestellung.html?id=…`, mit Adressen), „Rechnung ansehen“ (PDF im neuen Tab, dort drucken) und „PDF herunterladen“.
 4. Keine Bestellungen → Hinweis „Du hast noch nichts bestellt“ mit Link zum Katalog.
 
 ## Wichtige Dateien
@@ -60,6 +61,7 @@ Antwort (eine Bestellung):
   "id": 12, "ordered_at": "2026-12-01T10:00:00", "status": "ordered",
   "status_label": "eingegangen", "status_step": 1,
   "expected_delivery": "2026-12-08", "payment_method": "paypal", "total_cent": 4980,
+  "order_number": "LF-000012", "invoice_url": "/api/orders/12/invoice",
   "items": [
     {"product_id": 3, "name": "X-Wing", "quantity": 2, "unit_price_cent": 2490,
      "line_total_cent": 4980, "image": "img/produkte/x-wing-1.jpg", "customer_image_id": null}
@@ -103,8 +105,8 @@ Antwort (eine Bestellung):
 
 ## Bekannte Grenzen
 
-- **Es entstehen noch keine Bestellungen**, bis der Bestellabschluss (#87) fertig ist. Das Lieferdatum (`expected_delivery`) wird dort beim Bestellen berechnet (US09: Bestelldatum + 3 Werktage Produktion + 2 Werktage Versand).
-- **Keine Rechnungs-E-Mail** (US09 Task 3, #94).
+- Das Lieferdatum (`expected_delivery`) berechnet der Bestellabschluss beim Bestellen (US09: Bestelldatum + 3 Werktage Produktion + 2 Werktage Versand, `order_service.PRODUCTION_BUSINESS_DAYS` / `SHIPPING_BUSINESS_DAYS`).
+- **Keine Rechnungs-E-Mail** (Entscheidung 01.12.2026): Die Rechnung gibt es als PDF in „Meine Bestellungen“ (US09 Task 3, `rechnung.md`).
 - **Status ändert sich nicht:** Ohne US12 (Mitarbeiter ändern den Status) bleibt jede Bestellung „eingegangen“.
 
 ## So erweiterst du das Modul

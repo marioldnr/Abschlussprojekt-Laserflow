@@ -73,3 +73,5 @@ class OrderResponse(BaseModel):
     shipping: AddressResponse
     billing: AddressResponse
     items: list[OrderItemResponse]
+    # Rechnung als PDF (US09): ansehen/drucken unter dieser Adresse, herunterladen mit ?download=true
+    invoice_url: str | None = None
