@@ -1,6 +1,6 @@
 # Bild-Upload
 
-> Zuletzt aktualisiert: 24.11.2026 · US04 (Task 1 bis 3) · Marcus
+> Zuletzt aktualisiert: 01.12.2026 · US04 (Task 1 bis 4) · Marcus
 > Vorlage nicht verändern – Kopie als `docs/module/<bereich>.md` anlegen. Abschnitte, die (noch) nicht zutreffen, mit „–“ füllen statt löschen.
 
 ## Zweck
@@ -11,7 +11,7 @@ Kunden laden ein eigenes Bild hoch, das auf ein Produkt graviert werden soll. Da
 
 | Story | Titel | Status |
 |---|---|---|
-| US04 | Bild hochladen und prüfen | in Arbeit (Task 1 Upload, Task 2 Dateiprüfung, Task 3 Bildqualität umgesetzt) |
+| US04 | Bild hochladen und prüfen | in Arbeit (Task 1 Upload, Task 2 Dateiprüfung, Task 3 Bildqualität und Task 4 Oberfläche umgesetzt) |
 
 ## Ablauf
 
@@ -39,6 +39,47 @@ Kunden laden ein eigenes Bild hoch, das auf ein Produkt graviert werden soll. Da
 
 Faktor = um wie viel das Bild vergrößert werden müsste; die knappere Seite zählt. Handyfotos werden vorher laut EXIF gedreht.
 
+## Oberfläche (Task 4): „Dein Bild hochladen“
+
+- **Seite:** `frontend/bild-hochladen.html`. Sie ist von zwei Stellen aus erreichbar: dem ersten Knopf „Dein Bild hochladen“ auf der Startseite (`index.html`, Abschnitt „Über uns“) und dem Knopf „Bild hochladen“ auf der Produktseite bei Produkten mit eigenem Bild (Adresse `bild-hochladen.html?produkt=<id>`).
+- **Ablauf auf der Seite** (`frontend/js/bild-hochladen.js`):
+  1. Die Seite prüft die Anmeldung mit `requireLogin()` aus `auth-gate.js`. Ohne Anmeldung öffnet sich das Anmeldefenster, danach kommt der Kunde über `?weiter=` zurück auf die Seite. Die Bedienung bleibt ausgeblendet, bis jemand angemeldet ist.
+  2. Angezeigt werden nur Produkte mit eigenem Bild, die nicht ausverkauft sind. Ein Produkt aus `?produkt=<id>` ist vorausgewählt. Gibt es nur ein Produkt, wird es gewählt. Jede Auswahl schreibt `?produkt=<id>` in die Adresse.
+  3. Das Bild wird hineingezogen oder ausgewählt. Vorher prüft der Browser nur Typ (JPEG oder PNG) und Größe (höchstens 5 MB). Dann geht die Datei als `POST /api/images?product_id=<id>` über `requestJson()`. Während des Hochladens sind Auswahl und Ablagefläche gesperrt.
+  4. Das Ergebnis zeigt das Bild (über `original_url`), Produktname und Basispreis, die Warnungen aus `quality_warnings` und bei `needs_upscale` den Hinweis auf das Hochskalieren. Der Knopf „Anderes Bild wählen“ setzt die Seite für ein neues Bild zurück.
+- **Meldungen:** Antwort 401 öffnet das Anmeldefenster und zeigt den Hinweis zur Anmeldung. Alle anderen Fehler zeigen den Text des Servers (`ApiError.message`). Ist der Server nicht erreichbar, erscheint der Hinweis oben auf der Seite.
+- **Zielgröße:** Unter der Ablagefläche steht die empfohlene Pixelgröße (z. B. 780 × 580 Pixel für 80 × 60 mm). Die Rechnung steht in `targetPixels()` und entspricht `quality.py`. Geprüft wird trotzdem nur im Backend.
+- **Reine Hilfsfunktionen** in `frontend/js/modules/upload.js` (Adressen, Auswahl der Produkte, Zielgröße, Dateiprüfung), getestet in `frontend/tests/upload.test.js`.
+
+**Bewusste Entscheidungen (Oberfläche):**
+- **Vorprüfung im Browser nur für schnelle Meldungen:** Typ und Größe prüft der Browser vorab, damit der Kunde sofort etwas sieht. Die Regeln sind dieselben wie im Backend, das prüft aber immer noch alles.
+- **Produkt in der Adresse statt im Browser-Speicher:** So bleibt die Auswahl beim Neuladen und beim Teilen des Links erhalten.
+
+### Andockstellen für die Gestaltung
+
+Aussehen und Anordnung (HTML, CSS) und Logik (JavaScript, KI) bearbeiten verschiedene Personen. Damit beides unabhängig geht, findet `js/bild-hochladen.js` seine Elemente nur über diese **IDs**. Die Elemente dürfen auf der Seite beliebig verschoben, verschachtelt und gestaltet werden (Klassen, CSS, Texte drumherum). **Nur die IDs müssen erhalten bleiben**, sonst funktioniert die Seite nicht mehr. Neue IDs für die Logik werden hier ergänzt.
+
+| ID | Element | Was das JavaScript damit macht |
+|---|---|---|
+| `upload-access` | Hinweis (`<p>`) | zeigt „Bitte melde dich an …“ oder Serverfehler |
+| `upload-panel` | Hauptbereich | wird bei fehlendem Zugriff ausgeblendet |
+| `product-choices` | leerer Container | füllt ihn mit den Produktkarten (Buttons) |
+| `no-products` | Hinweis | sichtbar, wenn es keine Produkte für eigene Bilder gibt |
+| `size-hint` | Text | schreibt die ideale Pixelgröße des gewählten Produkts hinein |
+| `upload-drop` | Ablagefläche (`<label>`) | Klick und Drag & Drop |
+| `image-file` | `<input type="file">` | Dateiauswahl, muss in oder bei `upload-drop` liegen |
+| `upload-status` | Text | „Bild wird geprüft …“ |
+| `upload-error` | Hinweis | Fehlermeldungen |
+| `upload-result` | Ergebnisbereich | wird nach erfolgreichem Upload sichtbar |
+| `result-image` | `<img>` | hochgeladenes Bild |
+| `result-product`, `result-price` | Text | Produktname, Basispreis |
+| `result-success` | Hinweis | „Dein Bild eignet sich …“ bzw. „… beachte die Hinweise“ |
+| `result-warnings` | `<ul>` | Hinweise zu Kontrast und Schärfe |
+| `result-upscale` | Hinweis | „Dein Bild ist etwas klein …“ |
+| `result-again` | Button | „Anderes Bild wählen“ |
+
+Auf anderen Seiten gilt dasselbe Prinzip: Die Startseite füllt `home-products`, die Produktseite nutzt `add-to-cart` (führt bei Produkten mit eigenem Bild zur Upload-Seite), der Katalog `product-grid`. Die Adresse der Upload-Seite (`bild-hochladen.html?produkt=<id>`) baut `uploadPageUrl()` in `js/modules/upload.js`; Links von anderen Seiten sollten sie nutzen.
+
 ## Wichtige Dateien
 
 | Datei | Aufgabe |
@@ -53,6 +94,11 @@ Faktor = um wie viel das Bild vergrößert werden müsste; die knappere Seite z�
 | `tests/test_images_service.py` | Tests für Prüfung und Service |
 | `tests/test_images_router.py` | Tests der Endpunkte über HTTP |
 | `tests/test_images_quality.py` | Tests der Qualitätsprüfung (Testbilder werden im Test erzeugt) |
+| `frontend/bild-hochladen.html` | Seite „Dein Bild hochladen“ (Oberfläche, Task 4) |
+| `frontend/js/bild-hochladen.js` | Seitenlogik: Produkte, Anmeldung, Upload, Ergebnis |
+| `frontend/css/bild-hochladen.css` | Gestaltung der Seite (nur Variablen aus `design.css`) |
+| `frontend/js/modules/upload.js` | Hilfsfunktionen ohne DOM: Adressen, Zielgröße, Dateiprüfung, Produktauswahl |
+| `frontend/tests/upload.test.js` | Tests für `upload.js` (`node --test`) |
 
 ## Endpunkte
 
@@ -101,6 +147,7 @@ Fehler bei der Datei (422) haben dasselbe Format wie die Formularfehler im Konto
 ## Tests
 
 - Ausführen: `python -m pytest tests/test_images_service.py tests/test_images_router.py tests/test_images_quality.py`
+- Oberfläche: `cd frontend && node --test tests/upload.test.js`
 - Abgedeckt:
   - **Normalfall:** PNG und JPEG hochladen, Eintrag mit Status `uploaded`, Datei im Speicher, eigenes Bild abrufen.
   - **Ungültige Eingaben:** leere Datei, PDF, WebP, GIF, SVG, abgeschnittener PNG-Anfang, fehlende `product_id`, unbekanntes oder ausgeblendetes Produkt. Ungültige Dateien werden nicht gespeichert.
@@ -113,8 +160,9 @@ Fehler bei der Datei (422) haben dasselbe Format wie die Formularfehler im Konto
 - **Kein Hochskalieren:** Bilder mit Faktor über 1 werden nur markiert. Hochskaliert wird erst in US06.
 - **Grenzwerte nur mit Testbildern geprüft:** 5 Beispielfotos mit künstlicher Unschärfe. Mit echten Handyfotos nachjustieren (Konstanten oben in `quality.py`).
 - **`product_type` wird nicht geprüft:** entscheidend ist nur, ob ein Gravurbereich eingetragen ist.
-- **Keine Oberfläche:** Es gibt noch keinen Upload-Knopf im Frontend (US04 Task 4).
-- **Produkt-IDs:** Der Upload braucht ein Produkt in der Datenbank. Solange die Katalog-API fehlt, kennt das Frontend nur fest eingetragene Produkte.
+- **Kein Weg in den Warenkorb:** Die Seite endet nach der Prüfung. Der Hintergrund wird erst in US05 entfernt, das Aufbereiten und Hochskalieren kommt in US06, der Warenkorb mit Bildern in US07.
+- **Browser-Vorprüfung ist nur eine Hilfe:** Sie prüft Typ und Größe, nicht die Bildqualität. Die Qualität wird nur im Backend geprüft.
+- **Produkt-IDs:** Der Upload braucht ein Produkt mit Gravurbereich in der Datenbank (z. B. die „Gravurplatte (Demo)“ aus `python -m scripts.seed_db`). Die Upload-Seite holt die Produkte über die Katalog-API.
 - **Alte Uploads werden nicht aufgeräumt:** Lädt ein Kunde mehrmals hoch, bleiben alle Bilder gespeichert.
 
 ## So erweiterst du das Modul
