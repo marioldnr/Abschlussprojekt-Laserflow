@@ -5,6 +5,11 @@
  * Warenkorb-Icon im Kopfbereich öffnet rechts eine Leiste mit allen Artikeln,
  * Menge ändern (− / +), Artikel entfernen und Gesamtbetrag.
  *
+ * Seit US07 Task 2 liegt der Warenkorb im Kundenkonto (Backend /api/cart, siehe cart-api.js),
+ * nicht mehr im Browser. Er ist damit nach erneuter Anmeldung und auf jedem Gerät derselbe.
+ * Ohne Anmeldung gibt es keinen Warenkorb: Ein Klick auf das Icon oder auf
+ * "In den Warenkorb" öffnet das Anmeldefenster (US03).
+ *
  * Benutzung in einem Seiten-Skript:
  *   import { initCartDrawer, addToCart } from "./modules/cart-drawer.js";
  *   initCartDrawer();            // einmal pro Seite
@@ -14,17 +19,24 @@
  * vorlage.html nicht geändert werden. Seiten ohne dieses Modul zeigen am
  * Warenkorb-Icon weiter "0" (siehe docs/module/katalog.md, Bekannte Grenzen).
  */
-import { addItem, countItems, loadCart, removeItem, saveCart, setQuantity, totalCents, MAX_QUANTITY } from "./cart.js";
-import { findProduct, formatPrice } from "./products.js";
+import { MAX_QUANTITY, STORAGE_KEY } from "./cart.js";
+import { EMPTY_CART, addCartItem, getCart, isLoggedOut, minusAction, removeCartItem, setCartQuantity } from "./cart-api.js";
+import { requireLogin } from "./auth-gate.js";
+import { UNREACHABLE_MESSAGE } from "./api-client.js";
+import { formatPrice } from "./products.js";
 
-let cart = [];
+/** Bild, wenn ein Produkt keins hat. */
+const PLACEHOLDER_IMAGE = "img/produkte/gravurplatte-platzhalter.svg";
+
+let cart = EMPTY_CART;
+let loggedIn = false;
 let drawer;
 let overlay;
 let lastFocus = null;
 
 /** Baut die Leiste einmal auf und verbindet das Warenkorb-Icon. */
 export function initCartDrawer() {
-  cart = loadCart();
+  forgetBrowserCart();
 
   overlay = document.createElement("div");
   overlay.className = "cart-overlay";
@@ -43,6 +55,7 @@ export function initCartDrawer() {
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
+    <p class="alert alert-error" data-cart-error role="alert" hidden></p>
     <ul class="cart-list" data-cart-list></ul>
     <div class="cart-empty" data-cart-empty>
       <p>Dein Warenkorb ist noch leer.</p>
@@ -51,7 +64,7 @@ export function initCartDrawer() {
     <div class="cart-foot" data-cart-foot>
       <div class="cart-total"><span>Gesamt</span><strong data-cart-total></strong></div>
       <p class="cart-note">inkl. MwSt., zzgl. Versand</p>
-      <button class="button button-block" type="button" aria-disabled="true" title="Bestellung abschließen folgt mit der nächsten Story">Zur Kasse</button>
+      <button class="button button-block" type="button" aria-disabled="true" title="Bestellung abschließen folgt mit US07 Task 4">Zur Kasse</button>
     </div>
   `;
 
@@ -60,8 +73,12 @@ export function initCartDrawer() {
   drawer.querySelector("[data-cart-list]").addEventListener("click", handleListClick);
 
   document.querySelectorAll(".header .cart").forEach((link) => {
-    link.addEventListener("click", (event) => {
+    link.addEventListener("click", async (event) => {
       event.preventDefault();
+      if (!loggedIn) {
+        if (!(await requireLogin())) return; // Anmeldefenster ist offen
+        await refresh(); // inzwischen angemeldet (z. B. in einem anderen Tab)
+      }
       openCart();
     });
   });
@@ -70,24 +87,92 @@ export function initCartDrawer() {
     if (event.key === "Escape" && drawer.classList.contains("is-open")) closeCart();
   });
 
-  // Warenkorb in einem anderen Tab geändert: hier nachziehen
-  window.addEventListener("storage", () => {
-    cart = loadCart();
-    render();
+  // Zurück auf die Seite (anderer Tab, anderes Gerät): Warenkorb neu vom Server holen
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refresh();
   });
 
+  render();
+  refresh();
+}
+
+/** Holt den Warenkorb vom Server. Nicht angemeldet → leerer Warenkorb ohne Fehlermeldung. */
+async function refresh() {
+  try {
+    cart = await getCart();
+    loggedIn = true;
+    showError(null);
+  } catch (error) {
+    cart = EMPTY_CART;
+    loggedIn = false;
+    if (!isLoggedOut(error)) showError(UNREACHABLE_MESSAGE);
+  }
   render();
 }
 
 /**
- * Legt ein Produkt in den Warenkorb, speichert und öffnet die Leiste.
+ * Führt eine Änderung am Server aus und zeigt danach den neuen Warenkorb.
+ * Bei einem Fehler bleibt der alte Stand stehen und die Meldung des Servers erscheint.
+ * @param {() => Promise<object|null>} change liefert den neuen Warenkorb (oder null → neu laden)
+ * @returns {Promise<boolean>} true, wenn es geklappt hat
+ */
+async function apply(change) {
+  try {
+    const next = await change();
+    if (next) {
+      cart = next;
+      loggedIn = true;
+      render();
+    } else {
+      await refresh();
+    }
+    showError(null);
+    return true;
+  } catch (error) {
+    if (isLoggedOut(error)) {
+      loggedIn = false;
+      cart = EMPTY_CART;
+      render();
+      requireLogin();
+    } else {
+      showError(error.message || UNREACHABLE_MESSAGE);
+    }
+    return false;
+  }
+}
+
+/** Zeigt eine Fehlermeldung oben in der Leiste (null blendet sie aus). */
+function showError(message) {
+  const box = drawer.querySelector("[data-cart-error]");
+  box.textContent = message ?? "";
+  box.hidden = !message;
+}
+
+/**
+ * Alter Warenkorb aus der Zeit vor US07 (im Browser gespeichert) wird einmal gelöscht.
+ * Er wird nicht übernommen (Entscheidung 01.12.2026: Warenkorb nur mit Anmeldung).
+ */
+function forgetBrowserCart() {
+  try {
+    globalThis.localStorage?.removeItem(STORAGE_KEY);
+  } catch {
+    // privater Modus o. Ä.: nichts zu löschen
+  }
+}
+
+/**
+ * Legt ein Produkt in den Warenkorb des Kontos und öffnet die Leiste.
+ * Nicht angemeldet → Anmeldefenster, danach geht es auf dieser Seite weiter.
  * @param {number} productId
  * @param {number} [quantity=1]
+ * @returns {Promise<boolean>} true, wenn das Produkt im Warenkorb liegt
  */
-export function addToCart(productId, quantity = 1) {
-  update(addItem(cart, productId, quantity));
+export async function addToCart(productId, quantity = 1) {
+  if (!loggedIn && !(await requireLogin())) return false;
+  const ok = await apply(() => addCartItem(productId, quantity));
   openCart();
-  bumpIcon();
+  if (ok) bumpIcon();
+  return ok;
 }
 
 /** Öffnet die Leiste und setzt den Fokus hinein (Tastaturbedienung). */
@@ -109,41 +194,33 @@ export function closeCart() {
   if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
 }
 
-function update(nextCart) {
-  cart = nextCart;
-  saveCart(cart);
-  render();
-}
-
 /** Klicks auf −, + und Entfernen (ein Listener für die ganze Liste). */
 function handleListClick(event) {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
-  const productId = Number(button.closest("[data-product-id]").dataset.productId);
-  const item = cart.find((entry) => entry.productId === productId);
+  const itemId = Number(button.closest("[data-item-id]").dataset.itemId);
+  const item = cart.items.find((entry) => entry.id === itemId);
   if (!item) return;
 
-  if (button.dataset.action === "minus") update(setQuantity(cart, productId, item.quantity - 1));
-  if (button.dataset.action === "plus") update(setQuantity(cart, productId, item.quantity + 1));
-  if (button.dataset.action === "remove") update(removeItem(cart, productId));
+  if (button.dataset.action === "plus") apply(() => setCartQuantity(item.id, item.quantity + 1));
+  if (button.dataset.action === "remove") apply(() => removeCartItem(item.id));
+  if (button.dataset.action === "minus") {
+    const step = minusAction(item);
+    apply(() => (step.action === "remove" ? removeCartItem(item.id) : setCartQuantity(item.id, step.quantity)));
+  }
 }
 
 /** Zeichnet Liste, Summe und die Zahl am Icon neu. */
 function render() {
   const list = drawer.querySelector("[data-cart-list]");
-  list.replaceChildren(
-    ...cart
-      .map((item) => ({ item, product: findProduct(item.productId) }))
-      .filter(({ product }) => product)
-      .map(({ item, product }) => renderItem(item, product))
-  );
+  list.replaceChildren(...cart.items.map(renderItem));
 
-  const isEmpty = list.children.length === 0;
+  const isEmpty = cart.items.length === 0;
   drawer.querySelector("[data-cart-empty]").hidden = !isEmpty;
   drawer.querySelector("[data-cart-foot]").hidden = isEmpty;
-  drawer.querySelector("[data-cart-total]").textContent = formatPrice(totalCents(cart, (id) => findProduct(id)));
+  drawer.querySelector("[data-cart-total]").textContent = formatPrice(cart.total_cent);
 
-  const count = countItems(cart);
+  const count = cart.item_count;
   document.querySelectorAll(".header .cart-count").forEach((badge) => {
     badge.textContent = String(count);
   });
@@ -156,10 +233,10 @@ function render() {
  * Eine Zeile im Warenkorb. Texte per textContent, nie per innerHTML,
  * damit später Daten aus dem Backend nicht als HTML ausgeführt werden.
  */
-function renderItem(item, product) {
+function renderItem(item) {
   const li = document.createElement("li");
   li.className = "cart-item";
-  li.dataset.productId = String(product.id);
+  li.dataset.itemId = String(item.id);
   li.innerHTML = `
     <a class="cart-item-image"><img alt=""></a>
     <div class="cart-item-body">
@@ -176,15 +253,17 @@ function renderItem(item, product) {
     </div>
     <strong class="cart-item-sum"></strong>
   `;
-  const href = `produkt.html?id=${product.id}`;
+  const href = `produkt.html?id=${item.product_id}`;
   li.querySelector(".cart-item-image").href = href;
-  li.querySelector("img").src = product.images[0];
+  li.querySelector("img").src = item.image ?? PLACEHOLDER_IMAGE;
   li.querySelector(".cart-item-name").href = href;
-  li.querySelector(".cart-item-name").textContent = product.name;
-  li.querySelector(".cart-item-price").textContent = `${formatPrice(product.price_cent)} / Stück`;
+  li.querySelector(".cart-item-name").textContent = item.name;
+  li.querySelector(".cart-item-price").textContent = item.is_available
+    ? `${formatPrice(item.price_cent)} / Stück`
+    : "Zurzeit nicht verfügbar – bitte entfernen";
   li.querySelector(".qty-value").textContent = String(item.quantity);
-  li.querySelector(".cart-item-sum").textContent = formatPrice(product.price_cent * item.quantity);
-  li.querySelector('[data-action="plus"]').disabled = item.quantity >= MAX_QUANTITY;
+  li.querySelector(".cart-item-sum").textContent = formatPrice(item.line_total_cent);
+  li.querySelector('[data-action="plus"]').disabled = item.quantity >= MAX_QUANTITY || !item.is_available;
   return li;
 }
 
