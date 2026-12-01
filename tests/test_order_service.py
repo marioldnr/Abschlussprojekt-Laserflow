@@ -1,0 +1,276 @@
+"""Tests für app/orders/order_service.py (US07 Task 4 und 5): Kasse und Bestellung abschließen.
+
+Datenbank im Arbeitsspeicher (Fixture ``db`` aus conftest.py).
+"""
+
+from datetime import date
+
+import pytest
+
+from app.accounts.models import Address, User
+from app.catalog.models import Product, ProductImage
+from app.orders import cart_service, order_service
+from app.orders.models import CartItem, Order
+
+# Ein Dienstag: + 5 Werktage = Dienstag der nächsten Woche
+TUESDAY = date(2026, 12, 1)
+
+
+def address(**changes) -> dict:
+    data = {
+        "first_name": "Anna", "last_name": "Muster", "street": "Musterstraße",
+        "house_number": "12a", "postal_code": "90402", "city": "Nürnberg",
+    }
+    data.update(changes)
+    return data
+
+
+def order_data(**changes) -> dict:
+    data = {"shipping": address(), "billing_same_as_shipping": True, "billing": None, "payment_method": "paypal"}
+    data.update(changes)
+    return data
+
+
+@pytest.fixture
+def user(db):
+    account = User(email="anna@example.de", password_hash="x", is_verified=True, first_name="Anna", last_name="Muster")
+    account.addresses.append(Address(type="shipping", street="Musterstraße 12a", postal_code="90402", city="Nürnberg"))
+    db.add(account)
+    db.commit()
+    return account
+
+
+@pytest.fixture
+def other_user(db):
+    account = User(email="ben@example.de", password_hash="x", is_verified=True)
+    db.add(account)
+    db.commit()
+    return account
+
+
+def make_product(db, name="X-Wing", price_cent=2490, **extra):
+    product = Product(name=name, width_mm=200, height_mm=150, price_cent=price_cent, product_type="finished", **extra)
+    db.add(product)
+    db.commit()
+    return product
+
+
+@pytest.fixture
+def filled_cart(db, user):
+    """Warenkorb mit 2 × X-Wing (24,90 €) und 1 × Telefonzelle (14,90 €) = 64,70 €."""
+    xwing = make_product(db)
+    xwing.images.append(ProductImage(file_path="img/produkte/x-wing-1.webp", sort_order=0))
+    phone = make_product(db, name="Telefonzelle", price_cent=1490)
+    db.commit()
+    cart_service.add_item(db, user, xwing.id, 2)
+    cart_service.add_item(db, user, phone.id, 1)
+    return xwing, phone
+
+
+# --------------------------------------------------------------------------- Normalfall
+
+
+def test_place_order_saves_everything(db, user, filled_cart):
+    xwing, phone = filled_cart
+    order = order_service.place_order(db, user, order_data(), today=TUESDAY)
+
+    assert order.status == "ordered"
+    assert order.payment_method == "paypal"
+    assert order.total_cent == 2 * 2490 + 1490
+    assert order.expected_delivery == date(2026, 12, 8)
+    assert order.ship_street == "Musterstraße 12a"
+    assert (order.ship_postal_code, order.ship_city) == ("90402", "Nürnberg")
+    lines = {item.product_id: (item.quantity, item.unit_price_cent) for item in order.items}
+    assert lines == {xwing.id: (2, 2490), phone.id: (1, 1490)}
+
+
+def test_cart_is_empty_afterwards(db, user, filled_cart):
+    order_service.place_order(db, user, order_data())
+    assert db.query(CartItem).filter_by(user_id=user.id).count() == 0
+    assert cart_service.get_cart(db, user).item_count == 0
+
+
+def test_billing_same_as_shipping_copies_address(db, user, filled_cart):
+    order = order_service.place_order(db, user, order_data())
+    assert (order.bill_first_name, order.bill_street, order.bill_city) == ("Anna", "Musterstraße 12a", "Nürnberg")
+
+
+def test_different_billing_address(db, user, filled_cart):
+    billing = address(first_name="Firma", last_name="Holzwerk", street="Am Ring", house_number="3", city="Fürth",
+                      postal_code="90762")
+    order = order_service.place_order(
+        db, user, order_data(billing_same_as_shipping=False, billing=billing, payment_method="bank_transfer")
+    )
+    assert order.ship_city == "Nürnberg"
+    assert (order.bill_first_name, order.bill_street, order.bill_city) == ("Firma", "Am Ring 3", "Fürth")
+    response = order_service.to_response(db, order)
+    assert response.billing_same_as_shipping is False
+    assert response.payment_label == "Banküberweisung"
+
+
+def test_response_for_confirmation(db, user, filled_cart):
+    order = order_service.place_order(db, user, order_data(), today=TUESDAY)
+    response = order_service.to_response(db, order)
+    assert response.order_number == f"LF-{order.id:06d}"
+    assert response.status_label == "eingegangen"
+    assert response.item_count == 3
+    assert response.shipping.country == "Deutschland"
+    assert response.items[0].image == "img/produkte/x-wing-1.webp"
+    assert response.items[0].line_total_cent == 4980
+
+
+def test_shipping_address_can_differ_from_account(db, user, filled_cart):
+    """Die Kasse ist vorbelegt, darf aber geändert werden. Das Konto bleibt dabei unverändert."""
+    order = order_service.place_order(db, user, order_data(shipping=address(city="Erlangen", postal_code="91052")))
+    assert order.ship_city == "Erlangen"
+    assert user.addresses[0].city == "Nürnberg"
+
+
+# --------------------------------------------------------------------------- Festgeschrieben
+
+
+def test_prices_and_address_do_not_change_later(db, user, filled_cart):
+    xwing, _ = filled_cart
+    order = order_service.place_order(db, user, order_data())
+
+    xwing.price_cent = 9999
+    user.addresses[0].city = "Berlin"
+    db.commit()
+
+    db.refresh(order)
+    assert order.total_cent == 2 * 2490 + 1490
+    assert {item.unit_price_cent for item in order.items} == {2490, 1490}
+    assert order.ship_city == "Nürnberg"
+    assert order_service.to_response(db, order).total_cent == 6470
+
+
+# --------------------------------------------------------------------------- Ungültige Eingaben
+
+
+def test_invalid_address_fields_get_prefixed_names(db, user, filled_cart):
+    with pytest.raises(order_service.OrderFieldError) as caught:
+        order_service.place_order(db, user, order_data(shipping=address(postal_code="1234", street="Weg 5")))
+    assert set(caught.value.errors) == {"ship_postal_code", "ship_street"}
+    assert caught.value.detail[0]["loc"][0] == "body"
+
+
+def test_empty_fields(db, user, filled_cart):
+    with pytest.raises(order_service.OrderFieldError) as caught:
+        order_service.place_order(db, user, order_data(shipping=address(first_name="  ", city="")))
+    assert caught.value.errors["ship_first_name"] == "Bitte fülle dieses Feld aus."
+    assert "ship_city" in caught.value.errors
+
+
+def test_billing_is_checked_only_when_different(db, user, filled_cart):
+    with pytest.raises(order_service.OrderFieldError) as caught:
+        order_service.place_order(db, user, order_data(billing_same_as_shipping=False, billing=None))
+    assert {"bill_first_name", "bill_postal_code"} <= set(caught.value.errors)
+    # gleiche Adresse: ein kaputtes billing-Feld spielt keine Rolle
+    order = order_service.place_order(db, user, order_data(billing=address(postal_code="x")))
+    assert order.bill_postal_code == "90402"
+
+
+@pytest.mark.parametrize("method", ["", "kreditkarte", None])
+def test_payment_method_must_be_known(db, user, filled_cart, method):
+    with pytest.raises(order_service.OrderFieldError) as caught:
+        order_service.place_order(db, user, order_data(payment_method=method))
+    assert caught.value.errors == {"payment_method": order_service.MSG_PAYMENT_MISSING}
+
+
+def test_foreign_postal_code_is_rejected(db, user, filled_cart):
+    """Nur Lieferungen innerhalb Deutschlands: österreichische PLZ (4 Ziffern) gibt es nicht."""
+    with pytest.raises(order_service.OrderFieldError) as caught:
+        order_service.place_order(db, user, order_data(shipping=address(postal_code="1010")))
+    assert "ship_postal_code" in caught.value.errors
+
+
+def test_nothing_saved_on_invalid_input(db, user, filled_cart):
+    with pytest.raises(order_service.OrderFieldError):
+        order_service.place_order(db, user, order_data(payment_method=""))
+    assert db.query(Order).count() == 0
+    assert cart_service.get_cart(db, user).item_count == 3
+
+
+# --------------------------------------------------------------------------- Grenzfälle
+
+
+def test_empty_cart_is_rejected(db, user):
+    with pytest.raises(order_service.EmptyCartError):
+        order_service.place_order(db, user, order_data())
+    assert db.query(Order).count() == 0
+
+
+def test_sold_out_product_blocks_order(db, user, filled_cart):
+    xwing, _ = filled_cart
+    xwing.is_sold_out = True
+    db.commit()
+    with pytest.raises(order_service.UnavailableItemsError) as caught:
+        order_service.place_order(db, user, order_data())
+    assert caught.value.names == ["X-Wing"]
+    assert db.query(Order).count() == 0
+    assert cart_service.get_cart(db, user).item_count == 3  # Warenkorb bleibt
+
+
+def test_hidden_product_blocks_order(db, user, filled_cart):
+    _, phone = filled_cart
+    phone.is_hidden = True
+    db.commit()
+    with pytest.raises(order_service.UnavailableItemsError):
+        order_service.place_order(db, user, order_data())
+
+
+def test_customer_image_product_without_image_blocks_order(db, user):
+    """Bis US07 Task 3 kommt so eine Position nicht über die API in den Warenkorb, hier direkt angelegt."""
+    product = Product(name="Gravurplatte", width_mm=100, height_mm=100, price_cent=1990, product_type="customer_image")
+    db.add(product)
+    db.commit()
+    db.add(CartItem(user_id=user.id, product_id=product.id, quantity=1))
+    db.commit()
+    with pytest.raises(order_service.UnavailableItemsError):
+        order_service.place_order(db, user, order_data())
+
+
+def test_second_order_needs_new_cart(db, user, filled_cart):
+    order_service.place_order(db, user, order_data())
+    with pytest.raises(order_service.EmptyCartError):
+        order_service.place_order(db, user, order_data())
+
+
+@pytest.mark.parametrize(
+    ("start", "expected"),
+    [
+        (date(2026, 12, 1), date(2026, 12, 8)),   # Dienstag → Dienstag
+        (date(2026, 12, 4), date(2026, 12, 11)),  # Freitag → Freitag
+        (date(2026, 12, 5), date(2026, 12, 11)),  # Samstag → Freitag
+        (date(2026, 12, 6), date(2026, 12, 11)),  # Sonntag → Freitag
+    ],
+)
+def test_add_business_days_skips_weekends(start, expected):
+    assert order_service.add_business_days(start, 5) == expected
+
+
+def test_add_zero_business_days():
+    assert order_service.add_business_days(TUESDAY, 0) == TUESDAY
+
+
+# --------------------------------------------------------------------------- Rechte
+
+
+def test_other_customer_cannot_see_order(db, user, other_user, filled_cart):
+    order = order_service.place_order(db, user, order_data())
+    with pytest.raises(order_service.OrderNotFoundError):
+        order_service.get_order(db, other_user, order.id)
+    assert order_service.get_order(db, user, order.id).id == order.id
+
+
+def test_unknown_order_gives_not_found(db, user):
+    with pytest.raises(order_service.OrderNotFoundError):
+        order_service.get_order(db, user, 999)
+
+
+def test_order_only_takes_own_cart(db, user, other_user, filled_cart):
+    xwing, _ = filled_cart
+    cart_service.add_item(db, other_user, xwing.id, 5)
+    order = order_service.place_order(db, user, order_data())
+    assert sum(item.quantity for item in order.items) == 3
+    assert cart_service.get_cart(db, other_user).item_count == 5  # fremder Warenkorb bleibt
