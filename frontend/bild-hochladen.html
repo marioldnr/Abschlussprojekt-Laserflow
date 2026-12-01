@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/shop.css">
   <link rel="stylesheet" href="css/bild-hochladen.css">
   <script type="module" src="js/bild-hochladen.js"></script>
+  <script type="module" src="js/modules/image-cart.js"></script>
 </head>
 
 <body>
@@ -125,6 +126,8 @@
               <p class="alert alert-info" id="result-upscale" hidden>Dein Bild ist etwas klein. Unsere KI vergrößert es vor der Gravur.</p>
               <p class="upload-next">Im nächsten Schritt entfernt unsere KI den Hintergrund (folgt in Kürze).</p>
               <button class="button button-ghost" type="button" id="result-again">Anderes Bild wählen</button>
+              <!-- US07 Task 3: Bild mit Produkt in den Warenkorb (Logik in js/modules/image-cart.js) -->
+              <button class="button" type="button" id="add-image-to-cart" hidden>In den Warenkorb</button>
             </div>
           </div>
         </div>

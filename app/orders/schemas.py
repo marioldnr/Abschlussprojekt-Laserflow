@@ -11,6 +11,8 @@ class CartAddRequest(BaseModel):
 
     product_id: int
     quantity: int = Field(default=1, ge=1, le=MAX_QUANTITY)
+    # Nur bei Produkten mit eigenem Bild (US07 Task 3): ID aus POST /api/images
+    customer_image_id: int | None = None
 
 
 class CartQuantityRequest(BaseModel):
@@ -30,6 +32,7 @@ class CartItemResponse(BaseModel):
     line_total_cent: int
     image: str | None
     is_available: bool
+    customer_image_id: int | None = None
 
 
 class CartResponse(BaseModel):
