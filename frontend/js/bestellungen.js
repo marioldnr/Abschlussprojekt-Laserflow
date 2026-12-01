@@ -13,7 +13,9 @@
 import { initCartDrawer } from "./modules/cart-drawer.js";
 import { requireLogin } from "./modules/auth-gate.js";
 import { formatPrice } from "./modules/products.js";
-import { STATUS_STEPS, deliveryText, formatDate, getOrders, paymentLabel, stepStates } from "./modules/orders.js";
+import {
+  STATUS_STEPS, deliveryText, formatDate, getOrders, invoiceLinks, orderTitle, paymentLabel, stepStates,
+} from "./modules/orders.js";
 import { UNREACHABLE_MESSAGE } from "./modules/api-client.js";
 
 const MSG_LOGIN = "Bitte melde dich an, um deine Bestellungen zu sehen.";
@@ -65,7 +67,7 @@ function renderOrder(order) {
   if (order.status_step === 0) card.classList.add("is-cancelled");
 
   const head = el("div", "order-head");
-  const title = el("h2", "order-title", `Bestellung Nr. ${order.id}`);
+  const title = el("h2", "order-title", orderTitle(order));
   const date = el("p", "order-date", `bestellt am ${formatDate(order.ordered_at)}`);
   const badge = el("span", "order-status", order.status_label);
   const titleBox = el("div");
@@ -86,7 +88,28 @@ function renderOrder(order) {
     el("strong", "order-total", `Gesamt ${formatPrice(order.total_cent)}`),
   );
   card.append(foot);
+  card.append(renderActions(order));
   return card;
+}
+
+/** Links unter einer Bestellung: Details (Adressen) und Rechnung als PDF (US09 Task 3). */
+function renderActions(order) {
+  const actions = el("div", "order-actions");
+  const details = el("a", "text-link", "Details ansehen");
+  details.href = `bestellung.html?id=${encodeURIComponent(order.id)}`;
+  actions.append(details);
+
+  const invoice = invoiceLinks(order);
+  if (invoice) {
+    const view = el("a", "button button-ghost order-invoice-button", "Rechnung ansehen");
+    view.href = invoice.view;
+    view.target = "_blank";
+    view.rel = "noopener";
+    const download = el("a", "button button-ghost order-invoice-button", "PDF herunterladen");
+    download.href = invoice.download;
+    actions.append(view, download);
+  }
+  return actions;
 }
 
 /** Statusleiste: eingegangen → in Bearbeitung → versendet. */

@@ -25,7 +25,8 @@ Auf der Kasse (`kasse.html`) schließt ein angemeldeter Kunde seine Bestellung a
 | Bestellung hat Status „eingegangen“ | `orders.status = "ordered"`, Anzeige über `STATUS_LABELS` → „eingegangen“ |
 | Adresse und Preise festgehalten | `ship_*`, `bill_*` und `order_items.unit_price_cent` werden kopiert; Test `test_prices_and_address_do_not_change_later` |
 | Warenkorb danach leer | `place_order()` löscht die `cart_items` des Kunden in derselben Transaktion |
-| Bestellbestätigung mit voraussichtlichem Lieferdatum | `bestellung.html?id=…`; Lieferdatum = Bestelltag + 5 Werktage |
+| Bestellbestätigung mit voraussichtlichem Lieferdatum | `bestellung.html?id=…`; Lieferdatum = Bestelltag + 3 Werktage Produktion + 2 Werktage Versand (US09) |
+| Rechnung nach der Bezahlung (US09 Task 3) | `place_order()` erstellt danach die Rechnung als PDF, Bereich „Rechnung“ in der Bestätigung; siehe `rechnung.md` |
 
 ## Ablauf
 
@@ -106,7 +107,7 @@ Keine neue Tabelle, keine Migration. Genutzt werden `orders` und `order_items` a
 
 ## Bewusste Entscheidungen
 
-- **Lieferdatum = Bestelltag + 5 Werktage** (Mo–Fr), passend zu „Versand in 3–5 Werktagen“ auf der Produktseite (Entscheidung 01.12.2026, Sita). Feiertage zählen noch als Werktag. Konstante `DELIVERY_BUSINESS_DAYS`.
+- **Lieferdatum = Bestelltag + 3 Werktage Produktion + 2 Werktage Versand** (Mo–Fr, laut US09; Absprache mit Marcus 01.12.2026). Feiertage zählen noch als Werktag. Konstanten `PRODUCTION_BUSINESS_DAYS`, `SHIPPING_BUSINESS_DAYS`, `DELIVERY_BUSINESS_DAYS`.
 - **Nur Lieferungen innerhalb Deutschlands** (Entscheidung 01.12.2026, Sita): PLZ muss fünfstellig sein, das Land ist fest „Deutschland“ und wird auf der Kasse angezeigt. Für Ausland bräuchte es ein Länderfeld (Migration).
 - **Lieferadresse vorausgefüllt, aber änderbar.** Änderungen gelten nur für diese Bestellung, das Konto bleibt unverändert.
 - **Status bleibt „eingegangen“, auch bei PayPal.** Die Story verlangt diesen Status nach dem Bezahlen; der Wert `paid` wird (noch) nicht gesetzt.

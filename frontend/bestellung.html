@@ -138,8 +138,22 @@
             <p class="summary-note">inkl. MwSt. · Preise zum Zeitpunkt der Bestellung</p>
           </section>
 
+          <!-- Rechnung als PDF (US09): ansehen/drucken im Browser oder herunterladen -->
+          <section class="checkout-card order-invoice" aria-labelledby="invoice-title">
+            <svg class="order-invoice-icon" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg>
+            <div class="order-invoice-text">
+              <h2 class="checkout-card-title" id="invoice-title">Rechnung</h2>
+              <p class="checkout-hint">Deine Rechnung <strong id="invoice-number"></strong> liegt als PDF bereit. Du findest sie jederzeit unter „Meine Bestellungen“. Demo: keine echte Rechnung.</p>
+            </div>
+            <div class="button-row order-invoice-actions">
+              <a class="button button-ghost" id="invoice-view" target="_blank" rel="noopener">Ansehen &amp; drucken</a>
+              <a class="button button-ghost" id="invoice-download">PDF herunterladen</a>
+            </div>
+          </section>
+
           <div class="button-row order-actions">
             <a href="katalog.html" class="button">Weiter einkaufen</a>
+            <a href="bestellungen.html" class="button button-ghost">Meine Bestellungen</a>
             <a href="index.html" class="button button-ghost">Zur Startseite</a>
           </div>
         </article>

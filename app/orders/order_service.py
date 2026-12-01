@@ -9,6 +9,7 @@ Ablauf von place_order():
        Produkt die Bestellung nicht verändern.
     4. Warenkorb leeren. Schritte 3 und 4 laufen in EINER Transaktion: entweder beides
        oder nichts.
+    5. Rechnung als PDF erstellen und in der Bestellung vermerken (invoice_service.py, US09).
 
 Bezahlung wird nur simuliert (CLAUDE.md, Abschnitt 6): Die Kasse zeigt bei PayPal ein
 Bezahlfenster als Simulation, erst danach wird die Bestellung gespeichert. Bei
@@ -43,9 +44,11 @@ STATUS_LABELS = {
     "cancelled": "storniert",
 }
 
-# Voraussichtliche Lieferung: Bestelltag + 5 Werktage (Montag bis Freitag).
-# Wie "Versand in 3–5 Werktagen" auf der Produktseite. Feiertage zählen (noch) als Werktag.
-DELIVERY_BUSINESS_DAYS = 5
+# Voraussichtliche Lieferung laut US09: Bestelltag + 3 Werktage Produktion + 2 Werktage Versand
+# (Montag bis Freitag). Feiertage zählen (noch) als Werktag.
+PRODUCTION_BUSINESS_DAYS = 3
+SHIPPING_BUSINESS_DAYS = 2
+DELIVERY_BUSINESS_DAYS = PRODUCTION_BUSINESS_DAYS + SHIPPING_BUSINESS_DAYS
 
 # Nur Lieferungen innerhalb Deutschlands (Entscheidung 01.12.2026).
 COUNTRY = "Deutschland"
@@ -244,6 +247,13 @@ def place_order(db: Session, user: User, data: dict, today: date | None = None) 
     db.add(order)
     db.execute(delete(CartItem).where(CartItem.user_id == user.id))
     db.commit()  # Bestellung und leerer Warenkorb gemeinsam, oder gar nichts
+
+    # Rechnung nach der (simulierten) Bezahlung erstellen (US09 Task 3). Ein Fehler dabei
+    # macht die Bestellung nicht ungültig; die Rechnung wird dann beim ersten Abruf nachgeholt.
+    # Import hier statt oben, weil invoice_service seinerseits order_service benutzt.
+    from app.orders import invoice_service
+
+    invoice_service.create_invoice_safely(db, order)
     return order
 
 
@@ -314,4 +324,5 @@ def to_response(db: Session, order: Order) -> OrderResponse:
         shipping=shipping,
         billing=billing,
         items=items,
+        invoice_url=f"/api/orders/{order.id}/invoice",
     )

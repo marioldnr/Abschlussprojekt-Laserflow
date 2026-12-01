@@ -40,6 +40,9 @@ class Order(Base):
           Kunde später seine Adresse ändert oder sein Konto anonymisiert wird (US10).
         - Die Tabelle heißt ``orders``, weil ``order`` in SQL ein reserviertes Wort ist.
         - Bezahlung wird nur simuliert.
+        - Rechnung (US09): Das PDF liegt im Speicher (app/storage.py), hier steht nur der
+          Schlüssel ``invoice_path`` (z. B. "invoices/RE-000042.pdf") und wann sie erstellt
+          wurde (``invoice_created_at``). Beide sind leer, solange es keine Rechnung gibt.
 
     Erlaubte Werte (als Text gespeichert, Prüfung im Service):
         status:         "ordered", "paid", "in_production", "shipped", "cancelled"
@@ -55,6 +58,8 @@ class Order(Base):
     expected_delivery: Mapped[date | None]
     payment_method: Mapped[str | None] = mapped_column(String(30))
     total_cent: Mapped[int]
+    invoice_path: Mapped[str | None] = mapped_column(String(500))
+    invoice_created_at: Mapped[datetime | None]
 
     ship_salutation: Mapped[str | None] = mapped_column(String(20))
     ship_first_name: Mapped[str] = mapped_column(String(100))

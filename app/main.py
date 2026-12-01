@@ -19,6 +19,7 @@ from app.images.router import router as images_router
 from app.orders.cart_router import router as cart_router
 from app.orders.history_router import router as order_history_router
 from app.orders.order_router import router as order_router
+from app.orders.invoice_router import router as invoice_router
 from app import config
 from app.database import SessionLocal, init_db
 
@@ -44,6 +45,7 @@ app.include_router(images_router)  # /api/images/... (Kundenbilder hochladen, US
 app.include_router(cart_router)  # /api/cart/... (Warenkorb, US07)
 app.include_router(order_history_router)  # GET /api/orders/... (Bestellhistorie, US09)
 app.include_router(order_router)  # /api/orders/... (Kasse und Bestellung, US07)
+app.include_router(invoice_router)  # /api/orders/{id}/invoice (Rechnung als PDF, US09)
 
 
 class FrontendFiles(StaticFiles):

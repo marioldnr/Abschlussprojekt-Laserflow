@@ -7,6 +7,7 @@ from datetime import date
 
 import pytest
 
+from app import config
 from app.accounts.models import Address, User
 from app.catalog.models import Product, ProductImage
 from app.orders import cart_service, order_service
@@ -14,6 +15,13 @@ from app.orders.models import CartItem, Order
 
 # Ein Dienstag: + 5 Werktage = Dienstag der nächsten Woche
 TUESDAY = date(2026, 12, 1)
+
+
+@pytest.fixture(autouse=True)
+def upload_dir(tmp_path, monkeypatch):
+    """Seit US09 erstellt jede Bestellung eine Rechnung: in einen Wegwerf-Ordner statt nach uploads/."""
+    monkeypatch.setattr(config, "UPLOAD_DIR", str(tmp_path))
+    return tmp_path
 
 
 def address(**changes) -> dict:
@@ -274,3 +282,20 @@ def test_order_only_takes_own_cart(db, user, other_user, filled_cart):
     order = order_service.place_order(db, user, order_data())
     assert sum(item.quantity for item in order.items) == 3
     assert cart_service.get_cart(db, other_user).item_count == 5  # fremder Warenkorb bleibt
+
+
+# --------------------------------------------------------------------------- Rechnung (US09 Task 3)
+
+
+def test_invoice_is_created_with_the_order(db, user, filled_cart, upload_dir):
+    order = order_service.place_order(db, user, order_data())
+    assert order.invoice_path == f"invoices/RE-{order.id:06d}.pdf"
+    assert (upload_dir / order.invoice_path).read_bytes().startswith(b"%PDF")
+    assert order_service.to_response(db, order).invoice_url == f"/api/orders/{order.id}/invoice"
+
+
+def test_delivery_is_production_plus_shipping_days():
+    """US09: 3 Werktage Produktion + 2 Werktage Versand."""
+    assert order_service.PRODUCTION_BUSINESS_DAYS == 3
+    assert order_service.SHIPPING_BUSINESS_DAYS == 2
+    assert order_service.DELIVERY_BUSINESS_DAYS == 5

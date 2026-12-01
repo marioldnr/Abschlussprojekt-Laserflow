@@ -603,3 +603,44 @@ fieldset.checkout-card > legend + * {
     padding: 18px;
   }
 }
+
+/* ---------- Rechnung auf der Bestellbestätigung (US09) ---------- */
+
+.order-invoice {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 18px;
+  align-items: center;
+}
+
+.order-invoice-icon {
+  color: var(--accent);
+  transition: transform 0.4s var(--ease);
+}
+
+.order-invoice:hover .order-invoice-icon {
+  transform: scale(1.1);
+}
+
+.order-invoice .checkout-card-title {
+  margin-bottom: 4px;
+  font-size: 1.35rem;
+}
+
+.order-invoice .checkout-hint {
+  margin: 0;
+}
+
+.order-invoice-actions {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 760px) {
+  .order-invoice {
+    grid-template-columns: 1fr;
+  }
+
+  .order-invoice-actions {
+    flex-wrap: wrap;
+  }
+}

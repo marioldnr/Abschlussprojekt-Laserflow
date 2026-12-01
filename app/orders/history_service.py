@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.accounts.models import User
 from app.catalog.models import Product
+from app.orders import invoice_service, order_service
 from app.orders.models import Order
 from app.orders.schemas import OrderItemResponse, OrderResponse
 
@@ -66,6 +67,8 @@ def _to_response(db: Session, order: Order) -> OrderResponse:
         payment_method=order.payment_method,
         total_cent=order.total_cent,
         items=items,
+        order_number=order_service.order_number(order),
+        invoice_url=invoice_service.invoice_url(order),
     )
 
 

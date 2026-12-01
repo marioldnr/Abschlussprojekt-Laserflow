@@ -91,3 +91,9 @@ test("placeOrder und getOrder rufen die richtigen Endpunkte auf", async () => {
   assert.deepEqual(calls[0], ["/orders", { method: "POST", body: { payment_method: "paypal" } }]);
   assert.deepEqual(calls[1], ["/orders/7", undefined]);
 });
+
+test("invoiceUrl: Rechnung ansehen und herunterladen (US09)", async () => {
+  const { invoiceUrl } = await import("../js/modules/order-api.js");
+  assert.equal(invoiceUrl(42), "/api/orders/42/invoice");
+  assert.equal(invoiceUrl(42, { download: true }), "/api/orders/42/invoice?download=true");
+});

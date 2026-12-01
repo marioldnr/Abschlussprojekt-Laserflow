@@ -9,7 +9,7 @@
 import { requireLogin } from "./modules/auth-gate.js";
 import { isLoggedOut } from "./modules/cart-api.js";
 import { initCartDrawer } from "./modules/cart-drawer.js";
-import { formatDeliveryDate, getOrder } from "./modules/order-api.js";
+import { formatDeliveryDate, getOrder, invoiceUrl } from "./modules/order-api.js";
 import { formatPrice } from "./modules/products.js";
 
 const PLACEHOLDER_IMAGE = "img/produkte/gravurplatte-platzhalter.svg";
@@ -80,6 +80,11 @@ function showOrder(order) {
   } else {
     set("order-payment", `${order.payment_label} – bezahlt (Simulation)`);
   }
+
+  // Rechnung (US09): Nummer RE-… passt zur Bestellnummer LF-…
+  set("invoice-number", order.order_number.replace(/^LF-/, "RE-"));
+  document.getElementById("invoice-view").href = invoiceUrl(order.id);
+  document.getElementById("invoice-download").href = invoiceUrl(order.id, { download: true });
 
   const list = document.getElementById("order-items");
   list.replaceChildren(...order.items.map(renderItem));
