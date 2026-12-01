@@ -32,7 +32,7 @@ Ein Kunde sieht seine Bestellungen mit Status und voraussichtlichem Lieferdatum,
 
 | Datei | Aufgabe |
 |---|---|
-| `app/orders/history_router.py` | Endpunkte zum Lesen, reicht nur an den Service weiter |
+| `app/orders/history_router.py` | Endpunkt für die Liste, reicht nur an den Service weiter |
 | `app/orders/history_service.py` | Bestellungen lesen, Status für die Anzeige, Rechteprüfung |
 | `app/orders/schemas.py` | `OrderResponse`, `OrderItemResponse` |
 | `app/orders/models.py` | Tabellen `orders` und `order_items` (gab es schon, unverändert) |
@@ -50,7 +50,8 @@ Nur für angemeldete Konten, sonst **401**.
 | Methode | Pfad | Zweck | Fehlerfälle (Statuscode) |
 |---|---|---|---|
 | GET | `/api/orders` | eigene Bestellungen, neueste zuerst (leere Liste, wenn keine) | – |
-| GET | `/api/orders/{order_id}` | eine eigene Bestellung | 404 Bestellung fehlt oder gehört jemand anderem |
+
+Eine einzelne Bestellung (`GET /api/orders/{id}`, mit Adressen) und das Anlegen (`POST /api/orders`) gehören zum Bestellabschluss (US07, `app/orders/order_router.py`, Sita).
 
 Antwort (eine Bestellung):
 
@@ -85,7 +86,7 @@ Antwort (eine Bestellung):
 - **Eigene Dateien für die Historie** (`history_service.py`, `history_router.py`): Der Bestellabschluss (#87) entsteht parallel bei Sita. So arbeiten wir nicht in derselben Datei.
 - **Preis aus `order_items`, nicht aus `products`:** Die Historie zeigt den Preis zum Zeitpunkt der Bestellung, auch wenn sich der Produktpreis später ändert.
 - **Status-Übersetzung im Backend:** Das Frontend bekommt Text und Schritt fertig und muss nichts übersetzen. Gespeichert wird weiter der englische Wert.
-- **Fremde Bestellungen geben 404 statt 403**, wie bei Bildern und Warenkorb.
+- **Kein doppelter Endpunkt:** Die einzelne Bestellung (`GET /api/orders/{id}`) kommt aus Sitas `order_router.py`. Die Historie liefert nur die Liste, damit nicht zwei Endpunkte dieselbe Adresse haben (Absprache 01.12.2026).
 - **Unbekannter Status → „eingegangen“** statt Fehler, damit die Seite nie abstürzt.
 - **Eigene Seite statt Bereich in „Mein Konto“** (Entscheidung 01.12.2026): übersichtlicher, und `konto.html` gehört zu US10.
 - **Datum als Kalendertag lesen:** `formatDate()` nimmt nur Jahr-Monat-Tag. Würde man `new Date("2026-12-08")` nehmen, wäre das Mitternacht UTC und könnte je nach Zeitzone einen Tag verrutschen.
@@ -97,7 +98,7 @@ Antwort (eine Bestellung):
 - Abgedeckt:
   - **Normalfall:** keine Bestellungen, mehrere Bestellungen neueste zuerst mit Datum, Status, Lieferdatum, Summe, Produkten und Bild; eigenes Kundenbild.
   - **Grenzfälle:** gleicher Zeitpunkt (Reihenfolge nach Nummer), Preis ändert sich nach der Bestellung, alle Statuswerte und ein unbekannter.
-  - **Rechte:** ohne Anmeldung 401; ein anderer Kunde sieht die Bestellung weder in der Liste noch einzeln (404).
+  - **Rechte:** ohne Anmeldung 401; ein anderer Kunde sieht die Bestellung nicht in seiner Liste.
   - **Frontend:** `npm test` (in `frontend/`), `orders.test.js` prüft Abruf, Datumsanzeige, Statusleiste, Liefertext und Zahlungsart. Die Seite selbst wurde mit Beispieldaten im Browser geprüft (Desktop und Handy).
 
 ## Bekannte Grenzen

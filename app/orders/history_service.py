@@ -1,7 +1,7 @@
 """Logik der Bestellhistorie (US09 Task 1): Ein Kunde sieht seine eigenen Bestellungen.
 
-Die Bestellungen selbst entstehen beim Bestellabschluss (US07 Task 5, #87). Dieses Modul
-liest sie nur. Es steht bewusst in einer eigenen Datei, damit es nicht mit dem
+Die Bestellungen selbst entstehen beim Bestellabschluss (US07 Task 5, #87, order_service.py).
+Dieses Modul liest nur die Liste. Eine einzelne Bestellung liefert order_service.get_order. Es steht bewusst in einer eigenen Datei, damit es nicht mit dem
 Bestellabschluss (andere Person, gleicher Zeitraum) kollidiert.
 
 Status in der Datenbank → Anzeige (Statusleiste laut US09):
@@ -29,19 +29,6 @@ STATUS_DISPLAY = {
 }
 # Unbekannter Wert (sollte nicht vorkommen): lieber "eingegangen" zeigen als abstürzen
 UNKNOWN_STATUS = ("eingegangen", 1)
-
-MSG_ORDER_NOT_FOUND = "Diese Bestellung gibt es nicht."
-
-
-class OrderNotFoundError(Exception):
-    """Bestellung fehlt oder gehört einem anderen Kunden (404)."""
-
-    status_code = 404
-
-    def __init__(self):
-        super().__init__(MSG_ORDER_NOT_FOUND)
-        self.detail = MSG_ORDER_NOT_FOUND
-
 
 def status_display(status: str) -> tuple[str, int]:
     """Text und Schritt der Statusleiste zu einem gespeicherten Status."""
@@ -91,16 +78,3 @@ def list_orders(db: Session, user: User) -> list[OrderResponse]:
         select(Order).where(Order.user_id == user.id).order_by(Order.ordered_at.desc(), Order.id.desc())
     ).all()
     return [_to_response(db, order) for order in orders]
-
-
-def get_order(db: Session, user: User, order_id: int) -> OrderResponse:
-    """Eine Bestellung des Kunden.
-
-    Raises:
-        OrderNotFoundError: Bestellung fehlt oder gehört jemand anderem (404 statt 403,
-            damit niemand erfährt, ob es die Nummer gibt).
-    """
-    order = db.get(Order, order_id)
-    if order is None or order.user_id != user.id:
-        raise OrderNotFoundError()
-    return _to_response(db, order)

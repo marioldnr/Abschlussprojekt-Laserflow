@@ -129,13 +129,8 @@ def test_status_display(status, label, step):
 def test_only_own_orders(db, user, product):
     other = make_user(db, "ben@example.de")
     mine = make_order(db, user, product)
-    foreign = make_order(db, other, product)
+    make_order(db, other, product)
     assert [o.id for o in history_service.list_orders(db, user)] == [mine.id]
-    assert history_service.get_order(db, user, mine.id).id == mine.id
-    with pytest.raises(history_service.OrderNotFoundError):
-        history_service.get_order(db, user, foreign.id)
-    with pytest.raises(history_service.OrderNotFoundError):
-        history_service.get_order(db, user, 12345)
 
 
 # --------------------------------------------------------------------------- Endpunkte
@@ -174,9 +169,8 @@ def login_as(app, mails, email):
     return client
 
 
-@pytest.mark.parametrize("path", ["/api/orders", "/api/orders/1"])
-def test_without_login_gives_401(app_db, path):
-    assert TestClient(app_db[0]).get(path).status_code == 401
+def test_without_login_gives_401(app_db):
+    assert TestClient(app_db[0]).get("/api/orders").status_code == 401
 
 
 def test_endpoints_show_only_own_orders(app_db):
@@ -186,7 +180,7 @@ def test_endpoints_show_only_own_orders(app_db):
     with session() as db:
         product = make_product(db)
         anna_user = db.query(User).filter_by(email="anna@example.de").one()
-        order_id = make_order(db, anna_user, product, quantity=2).id
+        make_order(db, anna_user, product, quantity=2)
 
     orders = anna.get("/api/orders").json()
     assert len(orders) == 1
@@ -194,7 +188,5 @@ def test_endpoints_show_only_own_orders(app_db):
     assert orders[0]["status_step"] == 1
     assert orders[0]["expected_delivery"] == "2026-12-08"
     assert orders[0]["items"][0]["quantity"] == 2
-    assert anna.get(f"/api/orders/{order_id}").status_code == 200
 
     assert ben.get("/api/orders").json() == []
-    assert ben.get(f"/api/orders/{order_id}").status_code == 404
