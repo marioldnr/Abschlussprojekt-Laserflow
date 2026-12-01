@@ -1,6 +1,6 @@
 # Bestellungen
 
-> Zuletzt aktualisiert: 01.12.2026 · US09 (Task 1) · Marcus
+> Zuletzt aktualisiert: 01.12.2026 · US09 (Task 1 und 2) · Marcus
 > Vorlage nicht verändern – Kopie als `docs/module/<bereich>.md` anlegen. Abschnitte, die (noch) nicht zutreffen, mit „–“ füllen statt löschen.
 
 ## Zweck
@@ -11,7 +11,7 @@ Ein Kunde sieht seine Bestellungen mit Status und voraussichtlichem Lieferdatum,
 
 | Story | Titel | Status |
 |---|---|---|
-| US09 | Bestellhistorie ansehen | in Arbeit (Task 1 Bestellungen abrufen umgesetzt) |
+| US09 | Bestellhistorie ansehen | in Arbeit (Task 1 Bestellungen abrufen, Task 2 Seite „Meine Bestellungen“ umgesetzt) |
 | US07 | Warenkorb und Bestellabschluss | Bestellabschluss (#87) in Arbeit bei Sita |
 
 ## Ablauf
@@ -20,6 +20,13 @@ Ein Kunde sieht seine Bestellungen mit Status und voraussichtlichem Lieferdatum,
 2. Der Router prüft über `get_current_user`, ob jemand angemeldet ist (sonst 401), und ruft `list_orders()` in `app/orders/history_service.py` auf.
 3. Der Service liest alle Bestellungen mit der `user_id` des Kunden aus `orders` (neueste zuerst), dazu die Positionen aus `order_items` und Name und Bild des Produkts aus `products`.
 4. Zu jedem Status kommt ein Text und ein Schritt für die Statusleiste (siehe unten).
+
+### Seite „Meine Bestellungen“ (Task 2)
+
+1. Erreichbar über das Benutzermenü oben rechts → „Meine Bestellungen“ (`frontend/bestellungen.html`).
+2. Nicht angemeldet → Anmeldefenster aus US03, danach zurück auf die Seite.
+3. `js/bestellungen.js` lädt die Bestellungen über `getOrders()` (`js/modules/orders.js`) und zeigt pro Bestellung eine Karte: Nummer, Bestelldatum, Status, Statusleiste (eingegangen → in Bearbeitung → versendet), Lieferdatum, Produkte mit Bild, Zahlungsart und Gesamtbetrag.
+4. Keine Bestellungen → Hinweis „Du hast noch nichts bestellt“ mit Link zum Katalog.
 
 ## Wichtige Dateien
 
@@ -30,6 +37,11 @@ Ein Kunde sieht seine Bestellungen mit Status und voraussichtlichem Lieferdatum,
 | `app/orders/schemas.py` | `OrderResponse`, `OrderItemResponse` |
 | `app/orders/models.py` | Tabellen `orders` und `order_items` (gab es schon, unverändert) |
 | `tests/test_order_history.py` | Tests für Service und Endpunkte |
+| `frontend/bestellungen.html`, `css/bestellungen.css` | Seite „Meine Bestellungen“ |
+| `frontend/js/bestellungen.js` | lädt und zeigt die Bestellungen |
+| `frontend/js/modules/orders.js` | Abruf und Hilfsfunktionen (Datum, Statusleiste, Liefertext, Zahlungsart) |
+| `frontend/tests/orders.test.js` | Tests für `orders.js` |
+| `frontend/js/layout.js` | Link „Meine Bestellungen“ im Benutzermenü (gemeinsame Datei, nur der Link) |
 
 ## Endpunkte
 
@@ -75,6 +87,9 @@ Antwort (eine Bestellung):
 - **Status-Übersetzung im Backend:** Das Frontend bekommt Text und Schritt fertig und muss nichts übersetzen. Gespeichert wird weiter der englische Wert.
 - **Fremde Bestellungen geben 404 statt 403**, wie bei Bildern und Warenkorb.
 - **Unbekannter Status → „eingegangen“** statt Fehler, damit die Seite nie abstürzt.
+- **Eigene Seite statt Bereich in „Mein Konto“** (Entscheidung 01.12.2026): übersichtlicher, und `konto.html` gehört zu US10.
+- **Datum als Kalendertag lesen:** `formatDate()` nimmt nur Jahr-Monat-Tag. Würde man `new Date("2026-12-08")` nehmen, wäre das Mitternacht UTC und könnte je nach Zeitzone einen Tag verrutschen.
+- **Statusleiste ohne „storniert“:** Stornierte Bestellungen zeigen nur den Hinweis, keine Leiste.
 
 ## Tests
 
@@ -83,11 +98,11 @@ Antwort (eine Bestellung):
   - **Normalfall:** keine Bestellungen, mehrere Bestellungen neueste zuerst mit Datum, Status, Lieferdatum, Summe, Produkten und Bild; eigenes Kundenbild.
   - **Grenzfälle:** gleicher Zeitpunkt (Reihenfolge nach Nummer), Preis ändert sich nach der Bestellung, alle Statuswerte und ein unbekannter.
   - **Rechte:** ohne Anmeldung 401; ein anderer Kunde sieht die Bestellung weder in der Liste noch einzeln (404).
+  - **Frontend:** `npm test` (in `frontend/`), `orders.test.js` prüft Abruf, Datumsanzeige, Statusleiste, Liefertext und Zahlungsart. Die Seite selbst wurde mit Beispieldaten im Browser geprüft (Desktop und Handy).
 
 ## Bekannte Grenzen
 
 - **Es entstehen noch keine Bestellungen**, bis der Bestellabschluss (#87) fertig ist. Das Lieferdatum (`expected_delivery`) wird dort beim Bestellen berechnet (US09: Bestelldatum + 3 Werktage Produktion + 2 Werktage Versand).
-- **Keine Seite „Meine Bestellungen“** im Frontend (US09 Task 2, #93).
 - **Keine Rechnungs-E-Mail** (US09 Task 3, #94).
 - **Status ändert sich nicht:** Ohne US12 (Mitarbeiter ändern den Status) bleibt jede Bestellung „eingegangen“.
 

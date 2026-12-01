@@ -93,7 +93,7 @@ function renderUserMenu(user) {
   userDropdown.innerHTML = `
     <div class="dropdown-head">Angemeldet als <strong data-user-name></strong></div>
     <a href="konto.html" role="menuitem">Mein Konto</a>
-    <a href="#" role="menuitem">Meine Bestellungen</a>
+    <a href="bestellungen.html" role="menuitem">Meine Bestellungen</a>
     ${productLink}
     ${adminLinks}
     <div class="dropdown-divider"></div>

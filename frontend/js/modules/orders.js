@@ -1,0 +1,74 @@
+/**
+ * LaserFlow – Bestellhistorie im Frontend (US09 Task 2)
+ *
+ * Verbindung zu GET /api/orders (app/orders/history_router.py) und reine Hilfsfunktionen
+ * für die Anzeige (ohne Seite, damit sie in Node getestet werden können).
+ * Das Backend liefert den Status schon als Text (status_label) und als Schritt der
+ * Statusleiste (status_step: 1 eingegangen, 2 in Bearbeitung, 3 versendet, 0 storniert).
+ */
+import { requestJson } from "./api-client.js";
+
+/** Die drei Schritte der Statusleiste laut US09. */
+export const STATUS_STEPS = ["eingegangen", "in Bearbeitung", "versendet"];
+
+/** Anzeige der Zahlungsarten (gespeichert werden "paypal" und "bank"). */
+export const PAYMENT_LABELS = { paypal: "PayPal", bank: "Banküberweisung" };
+
+/**
+ * Holt die Bestellungen des angemeldeten Kunden, neueste zuerst.
+ * @param {{ request?: Function }} [options] nur für Tests austauschbar
+ * @returns {Promise<object[]>}
+ * @throws {ApiError} 401 = nicht angemeldet, 0 = Server nicht erreichbar
+ */
+export function getOrders({ request = requestJson } = {}) {
+  return request("/orders");
+}
+
+/**
+ * Datum lesbar auf Deutsch, z. B. "1. Dezember 2026".
+ * Nur das Datum zählt: "2026-12-08" wird als Kalendertag gelesen, nicht als UTC-Zeitpunkt,
+ * damit es in Deutschland nicht um einen Tag verrutscht.
+ * @param {string|null} value ISO-Datum ("2026-12-08") oder Zeitpunkt ("2026-12-01T10:00:00")
+ * @returns {string} leer, wenn kein Datum
+ */
+export function formatDate(value) {
+  if (!value) return "";
+  const [year, month, day] = String(value).slice(0, 10).split("-").map(Number);
+  if (!year || !month || !day) return "";
+  return new Date(year, month - 1, day).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/**
+ * Zustand jedes Schritts der Statusleiste.
+ * @param {number} step status_step der Bestellung (0 = storniert)
+ * @returns {("done"|"current"|"todo")[]} je ein Eintrag pro STATUS_STEPS
+ */
+export function stepStates(step) {
+  return STATUS_STEPS.map((_, index) => {
+    const number = index + 1;
+    if (number < step) return "done";
+    if (number === step) return step === STATUS_STEPS.length ? "done" : "current";
+    return "todo";
+  });
+}
+
+/**
+ * Text zur Lieferung, passend zum Status.
+ * @param {{ status_step: number, expected_delivery: string|null }} order
+ * @returns {string}
+ */
+export function deliveryText(order) {
+  if (order.status_step === 0) return "Diese Bestellung wurde storniert.";
+  if (order.status_step === STATUS_STEPS.length) return "Deine Bestellung ist unterwegs.";
+  if (!order.expected_delivery) return "Das Lieferdatum steht noch nicht fest.";
+  return `Voraussichtliche Lieferung: ${formatDate(order.expected_delivery)}`;
+}
+
+/**
+ * Zahlungsart für die Anzeige.
+ * @param {string|null} method
+ * @returns {string}
+ */
+export function paymentLabel(method) {
+  return PAYMENT_LABELS[method] ?? "–";
+}
