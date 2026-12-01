@@ -28,12 +28,15 @@ export function getCart({ request = requestJson } = {}) {
  * Legt ein Produkt in den Warenkorb (gleiches Produkt nochmal: Menge wird erhöht, höchstens 20).
  * @param {number} productId
  * @param {number} [quantity=1]
- * @param {{ request?: Function }} [options]
+ * @param {{ customerImageId?: number|null, request?: Function }} [options]
+ *   customerImageId: nur bei Produkten mit eigenem Bild (ID aus POST /api/images, US07 Task 3)
  * @returns {Promise<object>} der Warenkorb danach
- * @throws {ApiError} 401, 404 Produkt fehlt, 409 ausverkauft, 422 Menge/Kundenbild
+ * @throws {ApiError} 401, 404 Produkt fehlt, 409 ausverkauft, 422 Menge oder Bild passt nicht
  */
-export function addCartItem(productId, quantity = 1, { request = requestJson } = {}) {
-  return request("/cart", { method: "POST", body: { product_id: productId, quantity } });
+export function addCartItem(productId, quantity = 1, { customerImageId = null, request = requestJson } = {}) {
+  const body = { product_id: productId, quantity };
+  if (customerImageId !== null && customerImageId !== undefined) body.customer_image_id = customerImageId;
+  return request("/cart", { method: "POST", body });
 }
 
 /**

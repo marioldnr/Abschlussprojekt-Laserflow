@@ -7,6 +7,7 @@ import pytest
 
 from app.accounts.models import User
 from app.catalog.models import Product, ProductImage
+from app.images.models import CustomerImage
 from app.orders import cart_service
 from app.orders.models import CartItem
 
@@ -37,6 +38,22 @@ def make_product(db, name="X-Wing", price_cent=2490, **extra):
 @pytest.fixture
 def product(db):
     return make_product(db)
+
+
+@pytest.fixture
+def plate(db):
+    """Produkt mit eigenem Bild (wie die Demo-Gravurplatte)."""
+    item = make_product(db, name="Gravurplatte", price_cent=1290, engraving_width_mm=80, engraving_height_mm=60)
+    item.product_type = "customer_image"
+    db.commit()
+    return item
+
+
+def make_image(db, owner, product, status="uploaded"):
+    image = CustomerImage(user_id=owner.id, product_id=product.id, original_path=f"customer-images/{owner.id}-x.png", status=status)
+    db.add(image)
+    db.commit()
+    return image
 
 
 # --------------------------------------------------------------------------- Normalfall
@@ -115,10 +132,7 @@ def test_sold_out_product(db, user):
     assert error.value.status_code == 409
 
 
-def test_product_with_customer_image_needs_image(db, user):
-    plate = make_product(db, name="Gravurplatte", engraving_width_mm=80, engraving_height_mm=60)
-    plate.product_type = "customer_image"
-    db.commit()
+def test_product_with_customer_image_needs_image(db, user, plate):
     with pytest.raises(cart_service.NeedsImageError):
         cart_service.add_item(db, user, plate.id)
     assert db.query(CartItem).count() == 0
@@ -163,3 +177,60 @@ def test_price_change_is_reflected_in_cart(db, user, product):
     product.price_cent = 3000
     db.commit()
     assert cart_service.get_cart(db, user).total_cent == 6000
+
+
+# --------------------------------------------------------------------------- Produkt mit eigenem Bild (Task 3)
+
+
+def test_product_with_own_image_goes_into_cart(db, user, plate):
+    image = make_image(db, user, plate)
+    cart_service.add_item(db, user, plate.id, 1, image.id)
+    line = cart_service.get_cart(db, user).items[0]
+    assert line.customer_image_id == image.id
+    assert line.image == f"/api/images/{image.id}/original"  # Kundenbild statt Produktfoto
+    assert line.price_cent == 1290
+
+
+def test_same_image_twice_increases_quantity(db, user, plate):
+    image = make_image(db, user, plate)
+    cart_service.add_item(db, user, plate.id, 1, image.id)
+    cart_service.add_item(db, user, plate.id, 2, image.id)
+    assert db.query(CartItem).count() == 1
+    assert cart_service.get_cart(db, user).items[0].quantity == 3
+
+
+def test_different_images_are_separate_lines(db, user, plate):
+    first = make_image(db, user, plate)
+    second = make_image(db, user, plate)
+    cart_service.add_item(db, user, plate.id, 1, first.id)
+    cart_service.add_item(db, user, plate.id, 1, second.id)
+    assert [line.customer_image_id for line in cart_service.get_cart(db, user).items] == [first.id, second.id]
+
+
+def test_foreign_image_is_rejected(db, user, other_user, plate):
+    foreign = make_image(db, other_user, plate)
+    with pytest.raises(cart_service.ImageNotUsableError):
+        cart_service.add_item(db, user, plate.id, 1, foreign.id)
+
+
+def test_image_for_other_product_is_rejected(db, user, plate):
+    other_plate = make_product(db, name="Gravurplatte groß", engraving_width_mm=120, engraving_height_mm=90)
+    other_plate.product_type = "customer_image"
+    db.commit()
+    image = make_image(db, user, other_plate)
+    with pytest.raises(cart_service.ImageNotUsableError):
+        cart_service.add_item(db, user, plate.id, 1, image.id)
+
+
+def test_unknown_or_failed_image_is_rejected(db, user, plate):
+    failed = make_image(db, user, plate, status="failed")
+    for image_id in (999, failed.id):
+        with pytest.raises(cart_service.ImageNotUsableError):
+            cart_service.add_item(db, user, plate.id, 1, image_id)
+    assert db.query(CartItem).count() == 0
+
+
+def test_finished_product_with_image_is_rejected(db, user, product, plate):
+    image = make_image(db, user, plate)
+    with pytest.raises(cart_service.NoImageAllowedError):
+        cart_service.add_item(db, user, product.id, 1, image.id)
