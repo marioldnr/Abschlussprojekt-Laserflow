@@ -6,11 +6,12 @@
  * Name, Preis, Beschreibung, Maße/Material und "In den Warenkorb".
  * Unbekannte ID → Hinweis mit Link zum Katalog. Fehler beim Laden der Produkte → eigener Hinweis.
  * Produkte mit eigenem Bild (has_customer_image) zeigen "Bild hochladen" statt "In den Warenkorb";
- * der Upload folgt mit US04.
+ * der Knopf führt zur Upload-Seite bild-hochladen.html?produkt=<id>. Dort prüft das Skript die Anmeldung.
  */
 import { PRODUCTS, findProduct, formatDimensions, formatPrice, loadProducts } from "./modules/products.js";
 import { initCartDrawer, addToCart } from "./modules/cart-drawer.js";
 import { MAX_QUANTITY } from "./modules/cart.js";
+import { uploadPageUrl } from "./modules/upload.js";
 
 // Produkte vom Backend laden, bevor die Adresse ausgewertet wird.
 let loadError = false;
@@ -138,13 +139,6 @@ function setupBuyBox(product) {
   const soldOut = document.getElementById("sold-out-note");
   let quantity = 1;
 
-  // Hinweis unter dem Kaufbereich, nur für den Upload-Platzhalter (kein alert)
-  const uploadNote = document.createElement("p");
-  uploadNote.className = "product-price-note";
-  uploadNote.setAttribute("role", "status");
-  uploadNote.hidden = true;
-  addButton.parentElement.insertAdjacentElement("afterend", uploadNote);
-
   function update() {
     value.textContent = String(quantity);
     minus.disabled = quantity <= 1;
@@ -163,10 +157,9 @@ function setupBuyBox(product) {
   }
 
   addButton.addEventListener("click", () => {
-    // Produkte mit eigenem Bild kommen erst mit US04 in den Warenkorb; bis dahin nur ein Hinweis.
+    // Produkte mit eigenem Bild gehen zur Upload-Seite; die prüft die Anmeldung selbst (auth-gate.js).
     if (product.has_customer_image && !product.is_sold_out) {
-      uploadNote.textContent = "Der Bild-Upload folgt in Kürze (US04).";
-      uploadNote.hidden = false;
+      window.location.href = uploadPageUrl(product.id);
       return;
     }
     addToCart(product.id, quantity);

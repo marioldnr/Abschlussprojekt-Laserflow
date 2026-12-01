@@ -1,0 +1,319 @@
+/*
+ * LaserFlow – bild-hochladen.css (nur für bild-hochladen.html, US04 Task 4 "Dein Bild hochladen")
+ *
+ * Glas-Karte wie die Verwaltungsseite (produkte-verwalten.css), Produktkarten als Auswahl,
+ * Ablagefläche für das Foto und Ergebnisbereich. Farben, Schriften und Abstände nur aus
+ * den Variablen in design.css (docs/design.md, Abschnitt 4).
+ */
+
+.upload {
+  position: relative;
+  padding: 72px 0 96px;
+  overflow: hidden;
+}
+
+/* weicher Lichtschein hinter der Karte, damit der Glas-Effekt sichtbar wird */
+.upload::before {
+  content: "";
+  position: absolute;
+  top: 6%;
+  left: calc(50% - 360px);
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow), transparent 65%);
+  filter: blur(30px);
+  pointer-events: none;
+  animation: float 14s ease-in-out infinite;
+}
+
+.upload-layout {
+  position: relative;
+  display: grid;
+  justify-content: center;
+}
+
+.upload-access {
+  justify-self: center;
+  width: min(100%, 820px);
+}
+
+.upload-panel {
+  position: relative;
+  width: min(100%, 820px);
+  justify-self: center;
+  padding: 40px 36px 32px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: calc(var(--radius) * 1.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 30px 60px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.upload-head {
+  margin-bottom: 28px;
+}
+
+.upload-head .eyebrow {
+  margin: 0 0 4px;
+}
+
+.upload-head h1 {
+  margin: 0 0 6px;
+  font-size: 2.3rem;
+}
+
+.upload-intro {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Schritte: Überschrift mit Nummer */
+.upload-step {
+  margin-bottom: 28px;
+}
+
+.upload-step-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 1.4rem;
+}
+
+.upload-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.upload-empty {
+  margin: 0;
+  padding: 18px 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Produktkarten: Auswahl per Klick, eine davon ist aktiv (aria-checked) */
+.product-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+}
+
+.product-choice {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: transform 0.35s var(--ease), border-color 0.3s, box-shadow 0.3s var(--ease), background 0.3s;
+}
+
+.product-choice:hover {
+  transform: translateY(-6px);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+/* Ausgewählt: Akzentrand mit Leuchten, wie das Darüberfahren bei den Kacheln */
+.product-choice[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--glass-soft);
+  box-shadow: 0 0 0 1px var(--accent), 0 12px 32px var(--glow);
+}
+
+.product-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.product-choice:disabled {
+  cursor: progress;
+  transform: none;
+  opacity: 0.6;
+}
+
+.product-choice-image {
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--bg-alt);
+}
+
+.product-choice-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.product-choice-name {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: var(--head-weight);
+  font-size: 1.15rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.product-choice-meta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.product-choice-price {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ablagefläche: gestrichelter Rahmen, bei Darüberziehen und Tastaturfokus im Akzent */
+.upload-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 220px;
+  padding: 32px 24px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.3s, background 0.3s;
+}
+
+.upload-drop:hover,
+.upload-drop.is-dragover {
+  border-color: var(--accent);
+  background: var(--glass-soft);
+}
+
+.upload-drop:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.upload-drop.is-busy {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.upload-drop-title {
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.upload-drop-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.upload-status {
+  margin: 14px 0 0;
+  color: var(--muted);
+}
+
+/* Ergebnis: Bild links, Angaben rechts */
+.upload-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.upload-result-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 12px;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.upload-result-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.upload-result-body {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.upload-result-product {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: var(--head-weight);
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+
+.upload-result-price {
+  margin: 0;
+  color: var(--muted);
+}
+
+.upload-warnings {
+  margin: 0;
+  padding: 12px 14px 12px 32px;
+}
+
+.upload-next {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.upload-result-body .button {
+  justify-self: start;
+}
+
+@media (max-width: 720px) {
+  .upload {
+    padding: 40px 0 64px;
+  }
+
+  .upload-panel {
+    padding: 32px 22px 26px;
+  }
+
+  .upload-head h1 {
+    font-size: 1.9rem;
+  }
+
+  .product-choices {
+    grid-template-columns: 1fr;
+  }
+
+  .upload-result {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}

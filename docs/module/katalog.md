@@ -58,7 +58,7 @@ Besucher sehen alle Produkte als Kacheln (Foto, Name, Kategorie, Preis), können
 - **`PRODUCTS` bleibt als Zwischenspeicher**: Die Warenkorb-Leiste (`cart-drawer.js`, US07) liest weiter über `findProduct` aus `PRODUCTS`. Deshalb musste sie nicht geändert werden.
 - **Kurzbeschreibung = erster Satz der Beschreibung** (`short_description_of`): Es gibt keine eigene Spalte. Siehe Bekannte Grenzen.
 - **Ladefehler werden nicht festgehalten**: Schlägt `loadProducts()` fehl, löscht es seinen Merker, damit der nächste Aufruf erneut lädt.
-- **Produkte mit eigenem Bild** (`has_customer_image`) kommen ohne Upload nicht in den Warenkorb. Der Knopf zeigt bis US04 nur einen Hinweis.
+- **Produkte mit eigenem Bild** (`has_customer_image`) kommen ohne Upload nicht in den Warenkorb. Der Knopf führt zur Upload-Seite `bild-hochladen.html?produkt=<id>` (siehe `docs/module/bild-upload.md`).
 - **Produktfotos**: Hintergrund automatisch entfernt (OpenCV GrabCut), auf einen dunklen, warmen Verlauf passend zu `--bg`/`--surface` gesetzt, mit weichem Schatten; quadratisch 1200 px, WebP.
 
 ## Produkte verwalten (Mitarbeiter und Admin, US14, Anfang)
@@ -99,7 +99,7 @@ Backend: `python -m pytest -q` mit `tests/test_catalog_service.py` (Anlegen, Sic
 ## Bekannte Grenzen
 
 - Preise, Maße und Texte sind **Platzhalter** und werden im Team festgelegt.
-- Bild-Upload („Bild hochladen“) ist nur ein Platzhalter bis US04. Die Gravurplatte ist ein Platzhalterprodukt.
+- Bild-Upload („Bild hochladen“) führt auf die Seite `bild-hochladen.html`. Dort endet der Ablauf nach der Prüfung, der Warenkorb mit eigenem Bild folgt in US07. Die Gravurplatte ist ein Platzhalterprodukt.
 - Die Verwaltungsseite kann bisher nur ausverkauft markieren und ausblenden. Anlegen, Bearbeiten (Name, Preis, Maße, Beschreibung) und Bilder fehlen noch (Rest von US14).
 - Die Verwaltungsseite ist nicht durch automatische Browser-Tests abgedeckt. Geprüft sind die Filter und Status-Texte (`product-admin.test.js`) sowie die Endpunkte (`pytest`).
 - Produktbilder liegen im Frontend-Ordner `frontend/img/produkte` und nicht im gemeinsamen Bildspeicher (geplant, siehe `docs/module/bildspeicher.md`).

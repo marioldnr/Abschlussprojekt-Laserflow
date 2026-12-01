@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dein Bild hochladen – LaserFlow</title>
+  <meta name="description" content="Lade dein Foto für eine personalisierte Lasergravur hoch. Wir prüfen sofort, ob es sich für die Gravur eignet.">
+
+  <!-- Gemeinsam für jede Seite: Schriften, Design, Layout, Bausteine, Verhalten (siehe docs/design.md) -->
+  <link rel="icon" href="img/logo/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="img/logo/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="img/logo/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/design.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <script src="js/layout.js" defer></script>
+
+  <!-- Nur für diese Seite (shop.css liefert .visually-hidden und die Preishinweise des Shops) -->
+  <link rel="stylesheet" href="css/shop.css">
+  <link rel="stylesheet" href="css/bild-hochladen.css">
+  <script type="module" src="js/bild-hochladen.js"></script>
+</head>
+
+<body>
+
+  <!-- Kopfbereich: wird beim Scrollen kompakter (Klasse "is-scrolled" setzt layout.js) -->
+  <header class="header" id="header">
+    <div class="header-inner">
+      <a href="index.html" class="logo" aria-label="LaserFlow – zur Startseite">
+        <svg class="logo-mark" viewBox="2 16 96 96" aria-hidden="true">
+          <defs><linearGradient id="logo-beam-kopf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity="0"/><stop offset="1" stop-color="currentColor"/></linearGradient></defs>
+          <rect class="logo-beam" x="47.5" y="4" width="5" height="54" rx="2.5" fill="url(#logo-beam-kopf)"/>
+          <circle class="logo-core" cx="50" cy="64" r="7"/>
+          <circle class="logo-ring logo-ring-1" cx="50" cy="64" r="16"/>
+          <circle class="logo-ring logo-ring-2" cx="50" cy="64" r="26"/>
+          <circle class="logo-ring logo-ring-3" cx="50" cy="64" r="35"/>
+        </svg>
+        <span class="logo-text">Laser<span class="logo-accent">Flow</span></span>
+      </a>
+
+      <nav class="nav" aria-label="Hauptnavigation">
+        <a href="index.html#ueber-uns">Über uns</a>
+        <a href="index.html#produkte">Produkte</a>
+        <a href="index.html#so-gehts">So funktioniert's</a>
+        <a href="index.html#kontakt">Kontakt</a>
+      </nav>
+
+      <div class="header-actions">
+        <!-- Benutzer-Icon mit Menü: Inhalt hängt davon ab, ob man angemeldet ist (siehe layout.js) -->
+        <div class="user-menu">
+          <button class="icon-button" id="user-button" aria-haspopup="true" aria-expanded="false" aria-label="Benutzerkonto">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <circle cx="12" cy="8" r="4"/>
+              <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>
+            </svg>
+          </button>
+          <div class="dropdown" id="user-dropdown" role="menu">
+            <!-- wird von layout.js befüllt -->
+          </div>
+        </div>
+
+        <!-- Warenkorb-Icon mit Anzahl -->
+        <a href="#" class="icon-button cart" aria-label="Warenkorb">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 7h14l-1.5 11a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7z"/>
+            <path d="M9 7V5a3 3 0 0 1 6 0v2"/>
+          </svg>
+          <span class="cart-count">0</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- Dein Bild hochladen (US04, Task 4): Produkt wählen, Bild hochladen, Prüfergebnis sehen.
+         Die Seite füllt js/bild-hochladen.js; die Anmeldung prüft das Skript selbst. -->
+    <section class="upload" aria-labelledby="upload-title">
+      <div class="container upload-layout">
+
+        <!-- Hinweis, falls niemand angemeldet ist oder der Server nicht erreichbar ist (füllt bild-hochladen.js) -->
+        <p class="alert alert-error upload-access" id="upload-access" role="alert" hidden></p>
+
+        <div class="upload-panel reveal" id="upload-panel">
+          <div class="upload-head">
+            <p class="eyebrow">Dein Bild</p>
+            <h1 id="upload-title">Dein Motiv für die Gravur</h1>
+            <p class="upload-intro">Wähle ein Produkt, lade dein Foto hoch – wir prüfen sofort, ob es sich für die Gravur eignet.</p>
+          </div>
+
+          <!-- Schritt 1: Produkt wählen. Die Karten erzeugt bild-hochladen.js. -->
+          <section class="upload-step" aria-labelledby="step-product-title">
+            <h2 class="upload-step-title" id="step-product-title"><span class="upload-step-number" aria-hidden="true">1</span> Produkt wählen</h2>
+            <div class="product-choices" id="product-choices" role="radiogroup" aria-label="Produkt wählen"></div>
+            <p class="upload-empty" id="no-products" hidden>Gerade gibt es keine Produkte für eigene Bilder.</p>
+          </section>
+
+          <!-- Schritt 2: Bild hochladen. Die Ablagefläche ist zugleich der Knopf zum Auswählen. -->
+          <section class="upload-step" aria-labelledby="step-upload-title">
+            <h2 class="upload-step-title" id="step-upload-title"><span class="upload-step-number" aria-hidden="true">2</span> Bild hochladen</h2>
+            <label class="upload-drop" for="image-file" id="upload-drop">
+              <span class="upload-drop-title">Bild hierher ziehen oder klicken</span>
+              <span class="upload-drop-hint">JPEG oder PNG, höchstens 5 MB. <span id="size-hint">Wähle zuerst ein Produkt.</span></span>
+              <input class="visually-hidden" type="file" id="image-file" name="image" accept="image/jpeg,image/png">
+            </label>
+
+            <!-- Während des Hochladens und bei Fehlern (füllt bild-hochladen.js) -->
+            <p class="upload-status" id="upload-status" role="status" hidden>Bild wird geprüft …</p>
+            <p class="alert alert-error" id="upload-error" role="alert" hidden></p>
+          </section>
+
+          <!-- Ergebnis der Prüfung (füllt bild-hochladen.js) -->
+          <div class="upload-result" id="upload-result" hidden>
+            <figure class="upload-result-image">
+              <img id="result-image" alt="">
+            </figure>
+            <div class="upload-result-body">
+              <p class="upload-result-product" id="result-product"></p>
+              <p class="upload-result-price" id="result-price"></p>
+              <p class="alert alert-success" id="result-success">Dein Bild eignet sich für die Gravur.</p>
+              <ul class="alert alert-info upload-warnings" id="result-warnings" hidden></ul>
+              <p class="alert alert-info" id="result-upscale" hidden>Dein Bild ist etwas klein. Unsere KI vergrößert es vor der Gravur.</p>
+              <p class="upload-next">Im nächsten Schritt entfernt unsere KI den Hintergrund (folgt in Kürze).</p>
+              <button class="button button-ghost" type="button" id="result-again">Anderes Bild wählen</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Fußbereich: rechtliche Links und Copyright -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <a href="index.html" class="logo logo-small" aria-label="LaserFlow – zur Startseite">
+        <svg class="logo-mark" viewBox="2 16 96 96" aria-hidden="true">
+          <defs><linearGradient id="logo-beam-fuss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity="0"/><stop offset="1" stop-color="currentColor"/></linearGradient></defs>
+          <rect class="logo-beam" x="47.5" y="4" width="5" height="54" rx="2.5" fill="url(#logo-beam-fuss)"/>
+          <circle class="logo-core" cx="50" cy="64" r="7"/>
+          <circle class="logo-ring logo-ring-1" cx="50" cy="64" r="16"/>
+          <circle class="logo-ring logo-ring-2" cx="50" cy="64" r="26"/>
+          <circle class="logo-ring logo-ring-3" cx="50" cy="64" r="35"/>
+        </svg>
+        <span class="logo-text">Laser<span class="logo-accent">Flow</span></span>
+      </a>
+      <nav class="footer-links" aria-label="Rechtliches">
+        <a href="#">Impressum</a>
+        <a href="datenschutz.html">Datenschutz</a>
+        <a href="agb.html">AGB</a>
+        <a href="#">Versand</a>
+        <a href="index.html#kontakt">Kontakt</a>
+      </nav>
+      <p>© 2026 LaserFlow – Abschlussprojekt</p>
+    </div>
+  </footer>
+
+</body>
+</html>
