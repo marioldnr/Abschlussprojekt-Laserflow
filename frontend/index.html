@@ -95,8 +95,7 @@
             (Platzhaltertext – wird noch ersetzt.)
           </p>
           <div class="button-row">
-            <a href="bild-hochladen.html" class="button">Dein Bild hochladen</a>
-            <a href="katalog.html" class="button button-ghost">Produkte entdecken</a>
+            <a href="katalog.html" class="button">Produkte entdecken</a>
             <a href="#so-gehts" class="button button-ghost">So funktioniert's</a>
           </div>
         </div>
@@ -133,6 +132,52 @@
       </div>
     </section>
 
+    <!-- Personalisieren: unser Herzstück, groß vor den übrigen Produkten.
+         Vorher/Nachher: Stockfoto (Pexels, freie Lizenz) und daraus erzeugte Gravur-Ansicht (img/personalisieren/).
+         Ziel des Buttons und Preis setzt js/startseite-produkte.js (erstes Produkt mit eigenem Bild). -->
+    <section id="personalisieren" class="section personalize">
+      <div class="container">
+        <div class="personalize-card reveal">
+          <div class="personalize-visual">
+            <figure class="personalize-frame personalize-photo">
+              <img src="img/personalisieren/beispiel-foto.webp" alt="Beispiel: Foto einer Familie mit Kind und Hund beim Vorlesen" width="654" height="984">
+              <figcaption>Dein Foto</figcaption>
+            </figure>
+            <span class="personalize-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5z"/></svg>
+            </span>
+            <figure class="personalize-frame personalize-engraving">
+              <img src="img/personalisieren/beispiel-gravur.webp" alt="Dasselbe Foto als Lasergravur auf einem Holzbrett" width="819" height="1229">
+              <div class="laser-scan" aria-hidden="true"></div>
+              <figcaption>Deine Gravur</figcaption>
+            </figure>
+          </div>
+
+          <div class="personalize-text">
+            <p class="eyebrow">Unser Herzstück</p>
+            <h2>Dein Lieblingsfoto – <span class="engrave">für immer in Holz.</span></h2>
+            <p>
+              Lade ein Foto hoch, unsere KI stellt Familie, Haustier oder Lieblingsmotiv frei,
+              und wir gravieren es mit dem Laser in echtes Holz. Ein Unikat, das bleibt.
+            </p>
+            <p class="personalize-gift">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="1.5"/><path d="M3 12h18M12 8v13M12 8c-1.5-3-5-4-5-1.5S10 8 12 8zM12 8c1.5-3 5-4 5-1.5S14 8 12 8z"/></svg>
+              <span><strong>Die Geschenkidee für deine Liebsten</strong> – zum Geburtstag, zu Weihnachten oder einfach so.</span>
+            </p>
+            <ol class="personalize-steps">
+              <li><span>1</span>Foto hochladen</li>
+              <li><span>2</span>KI stellt frei</li>
+              <li><span>3</span>Wir gravieren</li>
+            </ol>
+            <div class="button-row">
+              <a href="katalog.html" class="button" id="personalize-cta" data-personalize-link>Jetzt personalisieren</a>
+              <span class="personalize-price" id="personalize-price" hidden></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Produktkacheln: beim Darüberfahren heben sie sich an und das Bild zoomt -->
     <section id="produkte" class="section">
       <div class="container">
@@ -156,6 +201,60 @@
               <span class="tile-cta">Zum Katalog →</span>
             </div>
           </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Geschenkidee: zweiter Werbebereich nach den Produkten. Fotos in img/personalisieren/geschenk-*.webp
+         (Stockfotos, freie Lizenz; im zweiten ist unsere Beispiel-Gravur eingesetzt).
+         Ziel des Buttons setzt js/startseite-produkte.js. -->
+    <section id="geschenkidee" class="section gift">
+      <div class="container gift-grid">
+        <!-- Zwei Fotos, die wie Abzüge aufeinanderliegen; beim Darüberfahren fächern sie auf (startseite.css) -->
+        <div class="gift-stack reveal" tabindex="0" aria-label="Zwei Beispielfotos: Geschenk für Oma">
+          <figure class="gift-photo gift-photo-back">
+            <img src="img/personalisieren/geschenk-oma.webp" alt="Oma umarmt lachend ihre Enkelinnen, die ihr Geschenke mitgebracht haben" width="987" height="658" loading="lazy">
+            <figcaption>Für Oma, von uns</figcaption>
+          </figure>
+          <figure class="gift-photo gift-photo-front">
+            <img src="img/personalisieren/geschenk-haende.webp" alt="Eine ältere Dame hält lächelnd ein graviertes Holzbrett mit einem Familienfoto in den Händen" width="780" height="520" loading="lazy">
+            <figcaption>Mit Liebe graviert</figcaption>
+          </figure>
+          <span class="gift-badge">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg>
+            Ein Geschenk, das bleibt
+          </span>
+        </div>
+
+        <div class="gift-text reveal reveal-delay">
+          <p class="eyebrow">Geschenkidee</p>
+          <h2>Mach deinen Liebsten <span class="engrave">eine Freude.</span></h2>
+          <p>
+            Die Enkel für Oma, der erste gemeinsame Urlaub, der treue Familienhund:
+            Aus deinem schönsten Moment wird ein Geschenk, das nicht in der Schublade landet,
+            sondern einen Ehrenplatz bekommt.
+          </p>
+          <ul class="gift-occasions" aria-label="Passende Anlässe">
+            <li>Geburtstag</li>
+            <li>Weihnachten</li>
+            <li>Mutter- &amp; Vatertag</li>
+            <li>Hochzeit &amp; Jahrestag</li>
+            <li>Für Oma &amp; Opa</li>
+          </ul>
+          <ul class="gift-perks">
+            <li>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg>
+              Ein Unikat, nur für diesen Menschen gefertigt
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/></svg>
+              In wenigen Tagen bei dir, sicher verpackt
+            </li>
+          </ul>
+          <div class="button-row">
+            <a href="katalog.html" class="button" data-personalize-link>Geschenk gestalten</a>
+            <a href="#personalisieren" class="button button-ghost">Beispiel ansehen</a>
+          </div>
         </div>
       </div>
     </section>

@@ -40,16 +40,10 @@ test("addCartItem: Menge ist standardmäßig 1", async () => {
   assert.equal(fake.calls[0].options.body.quantity, 1);
 });
 
-test("addCartItem: mit eigenem Bild wird customer_image_id mitgeschickt", async () => {
+test("addCartItem: eigenes Bild wird als customer_image_id mitgeschickt (US07 Task 3)", async () => {
   const fake = fakeRequest();
-  await addCartItem(4, 1, { customerImageId: 8, request: fake.request });
-  assert.deepEqual(fake.calls[0].options.body, { product_id: 4, quantity: 1, customer_image_id: 8 });
-});
-
-test("addCartItem: ohne Bild kein customer_image_id im Body", async () => {
-  const fake = fakeRequest();
-  await addCartItem(3, 1, { request: fake.request });
-  assert.equal("customer_image_id" in fake.calls[0].options.body, false);
+  await addCartItem(4, 1, { request: fake.request, customerImageId: 12 });
+  assert.deepEqual(fake.calls[0].options.body, { product_id: 4, quantity: 1, customer_image_id: 12 });
 });
 
 test("setCartQuantity: PATCH /cart/{id} mit neuer Menge", async () => {

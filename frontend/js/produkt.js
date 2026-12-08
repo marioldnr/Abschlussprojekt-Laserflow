@@ -5,13 +5,14 @@
  * Bildergalerie (Pfeile, Punkte, Vorschaubilder, Wischen auf dem Handy),
  * Name, Preis, Beschreibung, Maße/Material und "In den Warenkorb".
  * Unbekannte ID → Hinweis mit Link zum Katalog. Fehler beim Laden der Produkte → eigener Hinweis.
- * Produkte mit eigenem Bild (has_customer_image) zeigen "Bild hochladen" statt "In den Warenkorb";
- * der Knopf führt zur Upload-Seite bild-hochladen.html?produkt=<id>. Dort prüft das Skript die Anmeldung.
+ * Produkte mit eigenem Bild (has_customer_image) zeigen "Bild hochladen" statt "In den Warenkorb"
+ * und darunter den Upload-Bereich (js/modules/produkt-upload.js, US04 Task 4). Der Knopf oben
+ * springt dorthin und öffnet nach der Anmeldung (requireLogin) die Dateiauswahl.
  */
 import { PRODUCTS, findProduct, formatDimensions, formatPrice, loadProducts } from "./modules/products.js";
 import { initCartDrawer, addToCart } from "./modules/cart-drawer.js";
 import { MAX_QUANTITY } from "./modules/cart.js";
-import { uploadPageUrl } from "./modules/upload.js";
+import { initProductUpload } from "./modules/produkt-upload.js";
 
 // Produkte vom Backend laden, bevor die Adresse ausgewertet wird.
 let loadError = false;
@@ -154,12 +155,27 @@ function setupBuyBox(product) {
     soldOut.hidden = false;
   } else if (product.has_customer_image) {
     addButton.textContent = "Bild hochladen";
+    // Menge gibt es hier nicht: erst das Bild, die Menge dann im Warenkorb (gleiches Motiv für alle Stück)
+    minus.closest(".qty").hidden = true;
+  }
+
+  // Upload-Bereich nur bei Produkten mit Kundenbild (und nicht ausverkauft)
+  const uploadSection = document.getElementById("product-upload");
+  let upload = null;
+  if (product.has_customer_image && !product.is_sold_out) {
+    upload = initProductUpload(document.getElementById("product-upload-body"), product);
+    uploadSection.hidden = false;
+    // Von der Startseite ("Jetzt personalisieren") kommt man mit #product-upload: dorthin springen,
+    // sobald der Bereich sichtbar ist (beim Laden der Seite war er noch versteckt).
+    if (window.location.hash === "#product-upload") {
+      requestAnimationFrame(() => uploadSection.scrollIntoView({ block: "start" }));
+    }
   }
 
   addButton.addEventListener("click", () => {
-    // Produkte mit eigenem Bild gehen zur Upload-Seite; die prüft die Anmeldung selbst (auth-gate.js).
-    if (product.has_customer_image && !product.is_sold_out) {
-      window.location.href = uploadPageUrl(product.id);
+    if (upload) {
+      uploadSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      upload.chooseFile();
       return;
     }
     addToCart(product.id, quantity);
