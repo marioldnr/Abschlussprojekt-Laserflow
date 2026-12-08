@@ -1,0 +1,131 @@
+/*
+ * LaserFlow – ueber-uns.css (nur für ueber-uns.html)
+ *
+ * Oben ein großes Teamfoto über die ganze Breite, darunter Text und drei Fakten.
+ */
+
+/* ---------- Teamfoto ---------- */
+
+.team-hero {
+  padding: 32px 0 0;
+}
+
+.team-photo {
+  position: relative;
+  width: min(100% - 48px, 1400px);
+  margin: 0 auto;
+  border-radius: calc(var(--radius) * 2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.45);
+}
+
+.team-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+}
+
+/* Laserlinie fährt einmal über das Foto */
+.team-photo::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent-2);
+  box-shadow: 0 0 12px 3px var(--glow);
+  animation: scan 5s ease-in-out infinite;
+}
+
+/* ---------- Text ---------- */
+
+.team-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 64px;
+  align-items: start;
+}
+
+.team-text h1 {
+  margin: 0 0 20px;
+  font-size: clamp(2.2rem, 4.2vw, 3.4rem);
+  line-height: 1.08;
+}
+
+.team-text p {
+  max-width: 600px;
+  color: var(--muted);
+}
+
+.team-lead {
+  font-size: 1.08rem;
+}
+
+.team-text .button-row {
+  margin-top: 28px;
+}
+
+.breadcrumb {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.about-facts {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about-facts li {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.3s, transform 0.4s var(--ease);
+}
+
+.about-facts li:hover {
+  border-color: var(--glass-border);
+  transform: translateX(6px);
+}
+
+.about-facts strong {
+  min-width: 72px;
+  font-family: var(--font-head);
+  font-size: 1.7rem;
+  color: var(--accent);
+}
+
+.about-facts span {
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .team-grid {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+
+  .team-photo {
+    width: calc(100% - 32px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .team-photo::after {
+    animation: none;
+    display: none;
+  }
+}

@@ -9,6 +9,10 @@
 import { PRODUCTS, formatPrice, loadProducts } from "./modules/products.js";
 import { initCartDrawer } from "./modules/cart-drawer.js";
 import { uploadableProducts } from "./modules/upload.js";
+import { initLaserCursor } from "./modules/laser-cursor.js";
+
+// Laserpunkt als Mauszeiger mit Lichtschein über der ganzen Seite (nur mit Maus)
+initLaserCursor();
 
 // Lädt die Produkte vom Backend. Gelingt das nicht, bleiben die Kacheln einfach weg.
 try {
