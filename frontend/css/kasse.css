@@ -158,6 +158,25 @@ fieldset.checkout-card > legend + * {
   grid-template-columns: 1fr 140px;
 }
 
+/* Anrede: schmale Auswahl in eigener Zeile (US07) */
+.checkout-row-salutation {
+  grid-template-columns: minmax(0, 220px);
+}
+
+.checkout-card select.input {
+  cursor: pointer;
+}
+
+.checkout-card select.input option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* "Lieferadresse im Konto speichern" unter dem Länderhinweis */
+.checkout-save {
+  margin-top: 16px;
+}
+
 .checkout-country {
   display: flex;
   align-items: center;

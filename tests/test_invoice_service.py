@@ -24,7 +24,7 @@ def pdf_text(value: str) -> bytes:
 
 
 def address(**changes) -> dict:
-    data = {"first_name": "Anna", "last_name": "Muster", "street": "Musterstraße", "house_number": "12a",
+    data = {"salutation": "frau", "first_name": "Anna", "last_name": "Muster", "street": "Musterstraße", "house_number": "12a",
             "postal_code": "90402", "city": "Nürnberg"}
     data.update(changes)
     return data
@@ -99,11 +99,11 @@ def test_invoice_content(db, user, xwing):
 
 
 def test_invoice_uses_billing_address_and_bank_transfer_note(db, user, xwing):
-    billing = address(first_name="Ben", last_name="Holz", street="Am Ring", house_number="3", city="Fürth",
+    billing = address(salutation="herr", first_name="Ben", last_name="Holz", street="Am Ring", house_number="3", city="Fürth",
                       postal_code="90762")
     order = place(db, user, billing_same_as_shipping=False, billing=billing, payment_method="bank_transfer")
     pdf, _ = invoice_service.get_invoice_pdf(db, user, order.id)
-    assert pdf_text("Ben Holz") in pdf
+    assert pdf_text("Herr Ben Holz") in pdf  # Anrede vor dem Namen (US07)
     assert pdf_text("Am Ring 3") in pdf
     assert pdf_text("Banküberweisung") in pdf
     assert pdf_text("LIEFERADRESSE") in pdf  # Lieferadresse weicht ab und steht zusätzlich drauf

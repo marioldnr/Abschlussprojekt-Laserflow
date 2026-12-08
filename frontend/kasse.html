@@ -107,7 +107,20 @@
             <!-- Lieferadresse (vorausgefüllt aus „Mein Konto“) -->
             <fieldset class="checkout-card">
               <legend class="checkout-card-title"><span class="checkout-number">1</span>Lieferadresse</legend>
-              <p class="checkout-hint">Aus deinem Konto übernommen. Änderungen hier gelten nur für diese Bestellung.</p>
+              <p class="checkout-hint">Aus deinem Konto übernommen. Änderungen gelten nur für diese Bestellung, außer du setzt unten das Häkchen.</p>
+              <div class="form-row checkout-row-salutation">
+                <div class="field">
+                  <label class="field-label" for="ship_salutation">Anrede</label>
+                  <select class="input" id="ship_salutation" name="ship_salutation" autocomplete="shipping honorific-prefix" required aria-describedby="ship_salutation-error">
+                    <option value="">Bitte wählen</option>
+                    <option value="frau">Frau</option>
+                    <option value="herr">Herr</option>
+                    <option value="divers">Divers</option>
+                    <option value="keine">Keine Angabe</option>
+                  </select>
+                  <p class="field-error" id="ship_salutation-error" hidden></p>
+                </div>
+              </div>
               <div class="form-row">
                 <div class="field">
                   <label class="field-label" for="ship_first_name">Vorname</label>
@@ -148,6 +161,10 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/></svg>
                 <span><strong>Deutschland</strong> · Wir liefern zurzeit nur innerhalb Deutschlands.</span>
               </p>
+              <label class="checkbox checkout-save">
+                <input id="save_address" name="save_address" type="checkbox">
+                <span>Diese Lieferadresse in meinem Konto speichern (für künftige Bestellungen)</span>
+              </label>
             </fieldset>
 
             <!-- Rechnungsadresse -->
@@ -158,6 +175,19 @@
                 <span>Rechnungsadresse ist gleich der Lieferadresse</span>
               </label>
               <div class="checkout-billing" id="billing-fields" hidden>
+              <div class="form-row checkout-row-salutation">
+                <div class="field">
+                  <label class="field-label" for="bill_salutation">Anrede</label>
+                  <select class="input" id="bill_salutation" name="bill_salutation" autocomplete="billing honorific-prefix" required aria-describedby="bill_salutation-error">
+                    <option value="">Bitte wählen</option>
+                    <option value="frau">Frau</option>
+                    <option value="herr">Herr</option>
+                    <option value="divers">Divers</option>
+                    <option value="keine">Keine Angabe</option>
+                  </select>
+                  <p class="field-error" id="bill_salutation-error" hidden></p>
+                </div>
+              </div>
               <div class="form-row">
                 <div class="field">
                   <label class="field-label" for="bill_first_name">Vorname</label>

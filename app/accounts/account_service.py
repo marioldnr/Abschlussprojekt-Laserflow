@@ -73,6 +73,7 @@ def get_profile(user: User) -> dict:
     return {
         "email": user.email,
         "pending_email": user.pending_email,
+        "salutation": user.salutation,  # wird an der Kasse gesetzt (US07), sonst leer
         "first_name": user.first_name,
         "last_name": user.last_name,
         "street": street,

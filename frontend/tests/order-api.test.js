@@ -6,17 +6,17 @@ import assert from "node:assert/strict";
 import { ApiError } from "../js/modules/api-client.js";
 import { validateAll } from "../js/modules/validation.js";
 import {
-  PAYMENT_MISSING, buildOrderPayload, checkoutSchema, formatDeliveryDate, getOrder,
-  hasUnavailableItems, orderFieldErrors, placeOrder, prefillFromAccount,
+  PAYMENT_MISSING, SALUTATION_MISSING, addressName, buildOrderPayload, checkoutSchema, formatDeliveryDate,
+  getOrder, hasUnavailableItems, orderFieldErrors, placeOrder, prefillFromAccount,
 } from "../js/modules/order-api.js";
 
 const SHIP = {
-  ship_first_name: "Anna", ship_last_name: "Muster", ship_street: "Musterstraße",
+  ship_salutation: "frau", ship_first_name: "Anna", ship_last_name: "Muster", ship_street: "Musterstraße",
   ship_house_number: "12a", ship_postal_code: "90402", ship_city: "Nürnberg",
 };
 
 test("prefillFromAccount: Adresse aus „Mein Konto“ wird zur Lieferadresse", () => {
-  const values = prefillFromAccount({ first_name: "Anna", last_name: "Muster", street: "Musterstraße",
+  const values = prefillFromAccount({ salutation: "frau", first_name: "Anna", last_name: "Muster", street: "Musterstraße",
     house_number: "12a", postal_code: "90402", city: "Nürnberg", email: "a@b.de" });
   assert.deepEqual(values, SHIP);
 });
@@ -96,4 +96,39 @@ test("invoiceUrl: Rechnung ansehen und herunterladen (US09)", async () => {
   const { invoiceUrl } = await import("../js/modules/order-api.js");
   assert.equal(invoiceUrl(42), "/api/orders/42/invoice");
   assert.equal(invoiceUrl(42, { download: true }), "/api/orders/42/invoice?download=true");
+});
+
+/* ---------- Anrede und „Lieferadresse im Konto speichern“ (US07) ---------- */
+
+test("prefillFromAccount: Konto ohne Anrede lässt die Auswahl auf „Bitte wählen“", () => {
+  assert.equal(prefillFromAccount({ first_name: "Anna", salutation: null }).ship_salutation, "");
+  assert.equal(prefillFromAccount({ salutation: "unbekannt" }).ship_salutation, "");
+  assert.equal(prefillFromAccount({ salutation: "divers" }).ship_salutation, "divers");
+});
+
+test("checkoutSchema: Anrede ist Pflicht, für Liefer- und abweichende Rechnungsadresse", () => {
+  const errors = validateAll({ ...SHIP, ship_salutation: "", payment_method: "paypal" }, checkoutSchema(false));
+  assert.equal(errors.ship_salutation, SALUTATION_MISSING);
+  assert.equal(errors.bill_salutation, SALUTATION_MISSING);
+  for (const value of ["frau", "herr", "divers", "keine"]) {
+    assert.equal(validateAll({ ...SHIP, ship_salutation: value, payment_method: "paypal" },
+      checkoutSchema(true)).ship_salutation, undefined, value);
+  }
+  assert.equal(validateAll({ ...SHIP, ship_salutation: "dr", payment_method: "paypal" },
+    checkoutSchema(true)).ship_salutation, SALUTATION_MISSING);
+});
+
+test("buildOrderPayload: Anrede und save_address werden mitgeschickt", () => {
+  const payload = buildOrderPayload({ ...SHIP, billing_same: false, bill_salutation: "herr", save_address: true,
+    payment_method: "paypal" });
+  assert.equal(payload.shipping.salutation, "frau");
+  assert.equal(payload.billing.salutation, "herr");
+  assert.equal(payload.save_address, true);
+  assert.equal(buildOrderPayload({ ...SHIP, payment_method: "paypal" }).save_address, false);
+});
+
+test("addressName: Anrede nur, wenn das Backend eine liefert", () => {
+  assert.equal(addressName({ salutation: "Frau", first_name: "Anna", last_name: "Muster" }), "Frau Anna Muster");
+  assert.equal(addressName({ salutation: "", first_name: "Alex", last_name: "Neu" }), "Alex Neu");
+  assert.equal(addressName({ first_name: "Alt", last_name: "Bestellung" }), "Alt Bestellung");
 });

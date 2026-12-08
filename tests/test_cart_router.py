@@ -136,7 +136,7 @@ def test_foreign_item_gives_404(setup, sent_mails, anna, product_id):
 
 
 def test_product_with_own_image(setup, anna):
-    """Gravurplatte mit eigenem Bild: ohne Bild 422, mit eigenem Bild in den Warenkorb."""
+    """Gravurplatte mit eigenem Bild: ohne Bild 422, Bild noch nicht aufbereitet 409, danach in den Warenkorb."""
     app, _ = setup
     db = next(app.dependency_overrides[get_db]())
     plate = Product(name="Gravurplatte", width_mm=100, height_mm=80, price_cent=1290, product_type="customer_image",
@@ -149,6 +149,14 @@ def test_product_with_own_image(setup, anna):
     db.commit()
 
     assert anna.post("/api/cart", json={"product_id": plate.id}).status_code == 422
+    # Nur hochgeladen, noch nicht freigestellt (US05): Der Kunde hat die Vorschau nicht gesehen (US07)
+    not_prepared = anna.post("/api/cart", json={"product_id": plate.id, "customer_image_id": image.id})
+    assert not_prepared.status_code == 409
+    assert not_prepared.json()["detail"] == cart_service.MSG_IMAGE_NOT_PREPARED
+
+    image.status = "ready"
+    image.chosen_variant = "background_removed"
+    db.commit()
     cart = anna.post("/api/cart", json={"product_id": plate.id, "customer_image_id": image.id}).json()
     assert cart["items"][0]["customer_image_id"] == image.id
     assert cart["items"][0]["image"] == f"/api/images/{image.id}/original"

@@ -11,7 +11,9 @@ from app import config
 from app.accounts.models import Address, User
 from app.catalog.models import Product, ProductImage
 from app.orders import cart_service, order_service
+from app.images.models import CustomerImage
 from app.orders.models import CartItem, Order
+from app.production.models import ProductionJob
 
 # Ein Dienstag: + 5 Werktage = Dienstag der nächsten Woche
 TUESDAY = date(2026, 12, 1)
@@ -26,7 +28,7 @@ def upload_dir(tmp_path, monkeypatch):
 
 def address(**changes) -> dict:
     data = {
-        "first_name": "Anna", "last_name": "Muster", "street": "Musterstraße",
+        "salutation": "frau", "first_name": "Anna", "last_name": "Muster", "street": "Musterstraße",
         "house_number": "12a", "postal_code": "90402", "city": "Nürnberg",
     }
     data.update(changes)
@@ -299,3 +301,129 @@ def test_delivery_is_production_plus_shipping_days():
     assert order_service.PRODUCTION_BUSINESS_DAYS == 3
     assert order_service.SHIPPING_BUSINESS_DAYS == 2
     assert order_service.DELIVERY_BUSINESS_DAYS == 5
+
+
+# --------------------------------------------------------------------------- Anrede (US07)
+
+
+def test_salutation_is_saved_for_shipping_and_billing(db, user, filled_cart):
+    billing = address(salutation="herr", first_name="Ben", last_name="Holz")
+    order = order_service.place_order(db, user, order_data(billing_same_as_shipping=False, billing=billing))
+    assert (order.ship_salutation, order.bill_salutation) == ("frau", "herr")
+    response = order_service.to_response(db, order)
+    assert (response.shipping.salutation, response.billing.salutation) == ("Frau", "Herr")
+
+
+def test_same_billing_address_copies_salutation(db, user, filled_cart):
+    order = order_service.place_order(db, user, order_data())
+    assert order.bill_salutation == "frau"
+
+
+@pytest.mark.parametrize("value", ["", "dr", None])
+def test_salutation_is_required(db, user, filled_cart, value):
+    with pytest.raises(order_service.OrderFieldError) as caught:
+        order_service.place_order(db, user, order_data(shipping=address(salutation=value)))
+    assert caught.value.errors == {"ship_salutation": order_service.MSG_SALUTATION_MISSING}
+
+
+def test_billing_salutation_is_checked_when_different(db, user, filled_cart):
+    with pytest.raises(order_service.OrderFieldError) as caught:
+        order_service.place_order(
+            db, user, order_data(billing_same_as_shipping=False, billing=address(salutation=""))
+        )
+    assert caught.value.errors == {"bill_salutation": order_service.MSG_SALUTATION_MISSING}
+
+
+@pytest.mark.parametrize(("value", "label"), [("frau", "Frau"), ("herr", "Herr"), ("divers", ""), ("keine", ""), (None, "")])
+def test_salutation_label_only_for_frau_and_herr(value, label):
+    """Bei "Divers" und "Keine Angabe" steht nur der Name in der Anschrift; alte Bestellungen haben keine Anrede."""
+    assert order_service.salutation_label(value) == label
+
+
+# --------------------------------------------------------------------------- Adresse im Konto speichern (US07)
+
+
+def test_save_address_updates_account(db, user, filled_cart):
+    new_address = address(salutation="divers", first_name="Alex", last_name="Neu", street="Am Ring",
+                          house_number="3", postal_code="91052", city="Erlangen")
+    order_service.place_order(db, user, order_data(shipping=new_address, save_address=True))
+    db.refresh(user)
+    assert (user.salutation, user.first_name, user.last_name) == ("divers", "Alex", "Neu")
+    assert len(user.addresses) == 1  # geändert, nicht zusätzlich angelegt
+    stored = user.addresses[0]
+    assert (stored.street, stored.postal_code, stored.city) == ("Am Ring 3", "91052", "Erlangen")
+
+
+def test_save_address_creates_missing_account_address(db, other_user, filled_cart):
+    """Konto ohne Lieferadresse (z. B. sehr altes Testkonto): sie wird angelegt."""
+    xwing, _ = filled_cart
+    cart_service.add_item(db, other_user, xwing.id, 1)
+    order_service.place_order(db, other_user, order_data(save_address=True))
+    db.refresh(other_user)
+    assert [entry.street for entry in other_user.addresses if entry.type == "shipping"] == ["Musterstraße 12a"]
+
+
+def test_without_save_address_account_stays(db, user, filled_cart):
+    order_service.place_order(db, user, order_data(shipping=address(salutation="herr", city="Erlangen")))
+    db.refresh(user)
+    assert user.salutation is None
+    assert user.addresses[0].city == "Nürnberg"
+
+
+def test_save_address_never_uses_billing_address(db, user, filled_cart):
+    billing = address(first_name="Firma", last_name="Holzwerk", city="Fürth", postal_code="90762")
+    order_service.place_order(
+        db, user, order_data(billing_same_as_shipping=False, billing=billing, save_address=True)
+    )
+    db.refresh(user)
+    assert (user.first_name, user.addresses[0].city) == ("Anna", "Nürnberg")
+
+
+def test_invalid_input_does_not_touch_account(db, user, filled_cart):
+    with pytest.raises(order_service.OrderFieldError):
+        order_service.place_order(db, user, order_data(shipping=address(city="Erlangen"), save_address=True,
+                                                       payment_method=""))
+    db.refresh(user)
+    assert user.addresses[0].city == "Nürnberg"
+
+
+# --------------------------------------------------------------------------- Produktionsauftrag (US07 / US08 #8)
+
+
+def test_paying_creates_production_job(db, user, filled_cart):
+    order = order_service.place_order(db, user, order_data())
+    jobs = db.query(ProductionJob).all()
+    assert [(job.order_id, job.status) for job in jobs] == [(order.id, "pending")]
+
+
+def test_one_production_job_per_order(db, user, filled_cart):
+    xwing, _ = filled_cart
+    first = order_service.place_order(db, user, order_data())
+    cart_service.add_item(db, user, xwing.id, 1)
+    second = order_service.place_order(db, user, order_data(payment_method="bank_transfer"))
+    assert sorted(job.order_id for job in db.query(ProductionJob)) == sorted([first.id, second.id])
+
+
+def test_no_production_job_without_order(db, user, other_user, filled_cart):
+    with pytest.raises(order_service.OrderFieldError):
+        order_service.place_order(db, user, order_data(payment_method=""))
+    with pytest.raises(order_service.EmptyCartError):
+        order_service.place_order(db, other_user, order_data())
+    assert db.query(ProductionJob).count() == 0
+
+
+def test_quantity_with_customer_image_is_kept_for_production(db, user):
+    """Menge 3 mit eigenem Bild: eine Position, dieselbe Bildkonfiguration wird 3-mal produziert."""
+    plate = Product(name="Gravurplatte", width_mm=100, height_mm=100, price_cent=1990, product_type="customer_image")
+    db.add(plate)
+    db.commit()
+    image = CustomerImage(user_id=user.id, product_id=plate.id, original_path="customer-images/a.png",
+                          chosen_variant="background_removed", status="ready")
+    db.add(image)
+    db.commit()
+    cart_service.add_item(db, user, plate.id, 3, image.id)
+
+    order = order_service.place_order(db, user, order_data())
+    assert [(item.customer_image_id, item.quantity) for item in order.items] == [(image.id, 3)]
+    assert order.total_cent == 3 * 1990
+    assert db.query(ProductionJob).filter_by(order_id=order.id).count() == 1

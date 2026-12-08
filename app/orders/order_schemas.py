@@ -11,8 +11,12 @@ from pydantic import BaseModel
 
 
 class AddressInput(BaseModel):
-    """Eine Adresse aus dem Kassenformular. Straße und Hausnummer getrennt, wie bei der Registrierung."""
+    """Eine Adresse aus dem Kassenformular. Straße und Hausnummer getrennt, wie bei der Registrierung.
 
+    ``salutation``: "frau", "herr", "divers" oder "keine" (siehe order_service.SALUTATIONS).
+    """
+
+    salutation: str = ""
     first_name: str = ""
     last_name: str = ""
     street: str = ""
@@ -26,17 +30,25 @@ class OrderCreateRequest(BaseModel):
 
     ``billing`` wird nur gelesen, wenn ``billing_same_as_shipping`` False ist.
     ``payment_method``: "paypal" oder "bank_transfer" (siehe order_service.PAYMENT_METHODS).
+    ``save_address``: True = Anrede, Name und Lieferadresse auch ins Konto übernehmen
+    (für künftige Bestellungen, Akzeptanzkriterium US07).
     """
 
     shipping: AddressInput = AddressInput()
     billing_same_as_shipping: bool = True
     billing: AddressInput | None = None
     payment_method: str = ""
+    save_address: bool = False
 
 
 class AddressResponse(BaseModel):
-    """Adresse, wie sie in der Bestellung festgehalten ist (Straße mit Hausnummer in einem Feld)."""
+    """Adresse, wie sie in der Bestellung festgehalten ist (Straße mit Hausnummer in einem Feld).
 
+    ``salutation`` ist schon der Anzeigetext ("Frau", "Herr") oder leer (Divers, Keine Angabe,
+    alte Bestellungen ohne Anrede).
+    """
+
+    salutation: str = ""
     first_name: str
     last_name: str
     street: str
