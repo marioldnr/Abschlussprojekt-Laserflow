@@ -5,9 +5,11 @@
  * Hilfsfunktionen ohne DOM, damit sie testbar sind (tests/order-api.test.js).
  *
  * Feldnamen im Kassenformular = Feldnamen in den Fehlermeldungen des Backends:
- *   ship_first_name, ship_last_name, ship_street, ship_house_number, ship_postal_code, ship_city
+ *   ship_salutation, ship_first_name, ship_last_name, ship_street, ship_house_number,
+ *   ship_postal_code, ship_city
  *   bill_… (dieselben Felder für eine abweichende Rechnungsadresse)
- *   billing_same (Checkbox), payment_method (Radio: "paypal" | "bank_transfer")
+ *   billing_same (Checkbox), save_address (Checkbox: Lieferadresse ins Konto übernehmen),
+ *   payment_method (Radio: "paypal" | "bank_transfer")
  * So landet jede Meldung des Servers ohne Umbenennen unter dem richtigen Feld.
  */
 import { requestJson } from "./api-client.js";
@@ -16,11 +18,23 @@ import { city, houseNumber, personName, postalCode, required, streetName } from 
 /** Zahlungsarten, wie das Backend sie kennt (order_service.PAYMENT_METHODS). */
 export const PAYMENT_METHODS = Object.freeze({ paypal: "PayPal", bank_transfer: "Banküberweisung" });
 
-/** Teile einer Adresse in der Reihenfolge des Formulars. */
-export const ADDRESS_FIELDS = Object.freeze(["first_name", "last_name", "street", "house_number", "postal_code", "city"]);
+/** Anreden, wie das Backend sie kennt (order_service.SALUTATIONS). Entscheidung 08.12.2026. */
+export const SALUTATIONS = Object.freeze({ frau: "Frau", herr: "Herr", divers: "Divers", keine: "Keine Angabe" });
 
-/** Prüfregeln pro Adressfeld, dieselben wie bei Registrierung und „Mein Konto“. */
+/** Meldung, wenn keine Anrede gewählt ist (wie order_service.MSG_SALUTATION_MISSING). */
+export const SALUTATION_MISSING = "Bitte wähle eine Anrede.";
+
+/** Regel für die Anrede. */
+export function salutation(value) {
+  return Object.hasOwn(SALUTATIONS, value) ? null : SALUTATION_MISSING;
+}
+
+/** Teile einer Adresse in der Reihenfolge des Formulars. */
+export const ADDRESS_FIELDS = Object.freeze(["salutation", "first_name", "last_name", "street", "house_number", "postal_code", "city"]);
+
+/** Prüfregeln pro Adressfeld; außer der Anrede dieselben wie bei Registrierung und „Mein Konto“. */
 const ADDRESS_RULES = {
+  salutation: [salutation],
   first_name: [required, personName],
   last_name: [required, personName],
   street: [required, streetName],
@@ -56,18 +70,24 @@ export function checkoutSchema(billingSame) {
 /**
  * Formularwerte für die Vorbelegung aus „Mein Konto“ (GET /api/account).
  * @param {object|null} account Antwort von getAccount()
+ * Die Anrede steht im Konto erst, wenn sie einmal an der Kasse gespeichert wurde; sonst bleibt
+ * die Auswahl auf „Bitte wählen“.
  * @returns {Record<string, string>} z. B. { ship_first_name: "Anna", … }
  */
 export function prefillFromAccount(account) {
   const values = {};
-  for (const field of ADDRESS_FIELDS) values[`ship_${field}`] = account?.[field] ?? "";
+  for (const field of ADDRESS_FIELDS) {
+    const value = account?.[field] ?? "";
+    values[`ship_${field}`] = field === "salutation" && !Object.hasOwn(SALUTATIONS, value) ? "" : value;
+  }
   return values;
 }
 
 /**
  * Baut aus den Formularwerten den Body für POST /api/orders.
  * @param {Record<string, string|boolean>} values Ergebnis von readValues(form)
- * @returns {{ shipping: object, billing_same_as_shipping: boolean, billing: object|null, payment_method: string }}
+ * @returns {{ shipping: object, billing_same_as_shipping: boolean, billing: object|null,
+ *   payment_method: string, save_address: boolean }}
  */
 export function buildOrderPayload(values) {
   const address = (prefix) =>
@@ -78,6 +98,7 @@ export function buildOrderPayload(values) {
     billing_same_as_shipping: billingSame,
     billing: billingSame ? null : address("bill_"),
     payment_method: String(values.payment_method ?? ""),
+    save_address: values.save_address === true,
   };
 }
 
@@ -95,6 +116,16 @@ export function orderFieldErrors(error) {
     if (typeof field === "string" && item.msg) errors[field] = item.msg;
   }
   return errors;
+}
+
+/**
+ * Erste Zeile einer Anschrift, z. B. "Frau Anna Muster". Das Backend liefert die Anrede schon
+ * als Anzeigetext und leer bei „Divers“, „Keine Angabe“ und alten Bestellungen.
+ * @param {{ salutation?: string, first_name: string, last_name: string }} address
+ * @returns {string}
+ */
+export function addressName(address) {
+  return [address?.salutation, address?.first_name, address?.last_name].filter(Boolean).join(" ");
 }
 
 /**

@@ -9,6 +9,8 @@ Regeln:
     - ausverkaufte Produkte können nicht neu hinzugefügt werden (409)
     - Produkte mit Kundenbild brauchen ein eigenes Bild des Kunden zu genau diesem Produkt (Task 3);
       jedes Bild ist eine eigene Position, dasselbe Bild nochmal erhöht nur die Menge
+    - das Bild muss geprüft (US04) UND aufbereitet sein (US05), der Kunde hat die Vorschau
+      also gesehen (Akzeptanzkriterium US07); ein frisch hochgeladenes Bild reicht nicht
     - Menge 1 bis 20 pro Position; dasselbe Produkt nochmal hinzufügen erhöht die Menge (höchstens 20)
     - ein Kunde sieht und ändert nur seine eigenen Positionen (fremde → 404)
 """
@@ -28,10 +30,12 @@ MSG_SOLD_OUT = "Dieses Produkt ist zurzeit ausverkauft."
 MSG_NEEDS_IMAGE = "Für dieses Produkt lädst du zuerst dein eigenes Bild hoch."
 MSG_IMAGE_NOT_USABLE = "Dieses Bild passt nicht zu diesem Produkt. Bitte lade es für dieses Produkt hoch."
 MSG_NO_IMAGE_ALLOWED = "Für dieses Produkt kann kein eigenes Bild verwendet werden."
+MSG_IMAGE_NOT_PREPARED = (
+    "Dein Bild wird noch aufbereitet. Sobald du die Vorschau siehst, kannst du es in den Warenkorb legen."
+)
 
-# Bilder in diesem Status dürfen in den Warenkorb. Mit US06 (Bild bestätigen) wird das
-# auf den bestätigten Status eingeschränkt. Bis dahin reicht ein geprüftes Bild (US04).
-USABLE_IMAGE_STATUSES = ("uploaded", "ready")
+# Bilder in diesen Status sind nie verwendbar (fehlgeschlagen oder nach Löschfrist gelöscht).
+UNUSABLE_IMAGE_STATUSES = ("failed", "deleted")
 MSG_ITEM_NOT_FOUND = "Diese Position ist nicht in deinem Warenkorb."
 
 
@@ -86,6 +90,15 @@ class ImageNotUsableError(CartError):
 
     def __init__(self):
         super().__init__(MSG_IMAGE_NOT_USABLE)
+
+
+class ImageNotPreparedError(CartError):
+    """Eigenes Bild, aber noch nicht aufbereitet: der Kunde hat die Vorschau nicht gesehen (409)."""
+
+    status_code = 409
+
+    def __init__(self):
+        super().__init__(MSG_IMAGE_NOT_PREPARED)
 
 
 class NoImageAllowedError(CartError):
@@ -153,6 +166,21 @@ def _image_for(item: CartItem, product: Product) -> str | None:
 # --------------------------------------------------------------------------- Ändern
 
 
+def is_prepared(image: CustomerImage) -> bool:
+    """Ist das Bild aufbereitet und hat der Kunde das Ergebnis gesehen? (Akzeptanzkriterium US07)
+
+    Aufbereitet heißt: Das Freistellen (US05, images.service) ist gelaufen. Danach steht immer
+    eine Variante in ``chosen_variant`` ("background_removed" oder "original"), auch wenn
+    kein Motiv gefunden wurde oder die KI nicht verfügbar war (dann arbeitet der Kunde laut
+    US05 mit dem Original weiter). Status "ready" setzt das Freistellen ebenfalls.
+    Die Vorschau dieser Variante sieht der Kunde auf bild-hochladen.html, erst danach
+    erscheint dort der Button "In den Warenkorb".
+    """
+    if image.status in UNUSABLE_IMAGE_STATUSES:
+        return False
+    return image.status == "ready" or image.chosen_variant is not None
+
+
 def _check_image(db: Session, user: User, product: Product, customer_image_id: int | None) -> None:
     """Prüft, ob Produkt und Bild zusammenpassen (US07 Task 3).
 
@@ -160,6 +188,7 @@ def _check_image(db: Session, user: User, product: Product, customer_image_id: i
         NeedsImageError: Produkt mit Kundenbild, aber kein Bild.
         NoImageAllowedError: fertiges Produkt, aber ein Bild.
         ImageNotUsableError: Bild fehlt, ist fremd, gehört zu einem anderen Produkt oder ist fehlgeschlagen.
+        ImageNotPreparedError: eigenes Bild, aber noch nicht aufbereitet (Vorschau nicht gesehen).
     """
     needs_image = product.product_type == PRODUCT_TYPE_CUSTOMER_IMAGE
     if not needs_image:
@@ -173,9 +202,11 @@ def _check_image(db: Session, user: User, product: Product, customer_image_id: i
         image is None
         or image.user_id != user.id
         or image.product_id != product.id
-        or image.status not in USABLE_IMAGE_STATUSES
+        or image.status in UNUSABLE_IMAGE_STATUSES
     ):
         raise ImageNotUsableError()
+    if not is_prepared(image):
+        raise ImageNotPreparedError()
 
 
 def add_item(
@@ -193,7 +224,8 @@ def add_item(
     Raises:
         ProductNotFoundError: Produkt fehlt oder ist ausgeblendet.
         SoldOutError: Produkt ist ausverkauft.
-        NeedsImageError / NoImageAllowedError / ImageNotUsableError: siehe _check_image.
+        NeedsImageError / NoImageAllowedError / ImageNotUsableError / ImageNotPreparedError:
+            siehe _check_image.
     """
     product = db.get(Product, product_id)
     if product is None or product.is_hidden:

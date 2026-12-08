@@ -88,7 +88,7 @@ def anna(setup, sent_mails):
 @pytest.fixture
 def order(anna, setup):
     anna.post("/api/cart", json={"product_id": setup[1], "quantity": 2})
-    body = {"shipping": dict(ADDRESS), "billing_same_as_shipping": True, "payment_method": "paypal"}
+    body = {"shipping": dict(ADDRESS, salutation="frau"), "billing_same_as_shipping": True, "payment_method": "paypal"}
     response = anna.post("/api/orders", json=body)
     assert response.status_code == 201
     return response.json()

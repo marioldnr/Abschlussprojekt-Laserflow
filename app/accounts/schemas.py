@@ -95,6 +95,8 @@ class ProfileResponse(BaseModel):
 
     email: str
     pending_email: str | None
+    # "frau", "herr", "divers", "keine" oder leer; gesetzt über die Kasse (US07)
+    salutation: str | None = None
     first_name: str | None
     last_name: str | None
     street: str

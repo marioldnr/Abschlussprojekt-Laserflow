@@ -63,7 +63,16 @@ def invoice_url(order: Order) -> str:
 
 def _address_lines(order: Order, prefix: str) -> list[str]:
     return [
-        f"{getattr(order, prefix + 'first_name')} {getattr(order, prefix + 'last_name')}",
+        # Anrede nur bei Frau/Herr, z. B. "Frau Anna Muster" (order_service.salutation_label)
+        " ".join(
+            part
+            for part in (
+                order_service.salutation_label(getattr(order, prefix + "salutation")),
+                getattr(order, prefix + "first_name"),
+                getattr(order, prefix + "last_name"),
+            )
+            if part
+        ),
         getattr(order, prefix + "street"),
         f"{getattr(order, prefix + 'postal_code')} {getattr(order, prefix + 'city')}",
         order_service.COUNTRY,

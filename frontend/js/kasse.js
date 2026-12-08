@@ -165,7 +165,7 @@ billingSame.addEventListener("change", () => {
       if (name.startsWith("bill_")) setFieldError(form, name, null);
     }
   } else {
-    form.elements.namedItem("bill_first_name").focus();
+    form.elements.namedItem("bill_salutation").focus();
   }
 });
 

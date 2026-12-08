@@ -38,7 +38,7 @@ def register_body(email: str) -> dict:
 
 
 def order_body(**changes) -> dict:
-    body = {"shipping": dict(ADDRESS), "billing_same_as_shipping": True, "payment_method": "paypal"}
+    body = {"shipping": dict(ADDRESS, salutation="frau"), "billing_same_as_shipping": True, "payment_method": "paypal"}
     body.update(changes)
     return body
 
@@ -143,7 +143,7 @@ def test_place_order_and_confirmation(anna_with_cart):
 
 
 def test_bank_transfer_with_other_billing_address(anna_with_cart):
-    billing = dict(ADDRESS, first_name="Ben", street="Am Ring", house_number="3")
+    billing = dict(ADDRESS, salutation="herr", first_name="Ben", street="Am Ring", house_number="3")
     response = anna_with_cart.post(
         "/api/orders",
         json=order_body(billing_same_as_shipping=False, billing=billing, payment_method="bank_transfer"),
@@ -152,6 +152,7 @@ def test_bank_transfer_with_other_billing_address(anna_with_cart):
     order = response.json()
     assert order["payment_method"] == "bank_transfer"
     assert order["billing"]["first_name"] == "Ben"
+    assert (order["shipping"]["salutation"], order["billing"]["salutation"]) == ("Frau", "Herr")
     assert order["billing_same_as_shipping"] is False
 
 
@@ -167,7 +168,7 @@ def test_price_is_frozen_in_order(setup, anna_with_cart):
 
 
 def test_invalid_fields_give_422_per_field(anna_with_cart):
-    body = order_body(shipping=dict(ADDRESS, postal_code="12"), payment_method="")
+    body = order_body(shipping=dict(ADDRESS, salutation="frau", postal_code="12"), payment_method="")
     response = anna_with_cart.post("/api/orders", json=body)
     assert response.status_code == 422
     fields = {item["loc"][-1] for item in response.json()["detail"]}
@@ -181,6 +182,7 @@ def test_empty_body_gives_german_messages(anna_with_cart):
     messages = {item["loc"][-1]: item["msg"] for item in response.json()["detail"]}
     assert messages["ship_first_name"] == "Bitte fülle dieses Feld aus."
     assert messages["payment_method"] == order_service.MSG_PAYMENT_MISSING
+    assert messages["ship_salutation"] == order_service.MSG_SALUTATION_MISSING
 
 
 # --------------------------------------------------------------------------- Grenzfälle

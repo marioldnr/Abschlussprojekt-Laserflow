@@ -9,7 +9,7 @@
 import { requireLogin } from "./modules/auth-gate.js";
 import { isLoggedOut } from "./modules/cart-api.js";
 import { initCartDrawer } from "./modules/cart-drawer.js";
-import { formatDeliveryDate, getOrder, invoiceUrl } from "./modules/order-api.js";
+import { addressName, formatDeliveryDate, getOrder, invoiceUrl } from "./modules/order-api.js";
 import { formatPrice } from "./modules/products.js";
 
 const PLACEHOLDER_IMAGE = "img/produkte/gravurplatte-platzhalter.svg";
@@ -96,7 +96,7 @@ function showOrder(order) {
 function fillAddress(id, address) {
   const element = document.getElementById(id);
   const lines = [
-    `${address.first_name} ${address.last_name}`,
+    addressName(address), // mit Anrede, z. B. "Frau Anna Muster"
     address.street,
     `${address.postal_code} ${address.city}`,
     address.country,
