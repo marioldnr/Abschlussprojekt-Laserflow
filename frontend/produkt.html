@@ -19,6 +19,9 @@
 
   <!-- Nur für diese Seite -->
   <link rel="stylesheet" href="css/shop.css">
+  <!-- Upload-Bereich für Produkte mit eigenem Bild (US04): Ablagefläche, Ergebnis, Vorschau -->
+  <link rel="stylesheet" href="css/bild-hochladen.css">
+  <link rel="stylesheet" href="css/bild-vorschau.css">
   <script type="module" src="js/produkt.js"></script>
 </head>
 <body>
@@ -175,6 +178,12 @@
             </div>
           </div>
         </article>
+
+        <!-- Upload-Bereich (US04 Task 4): nur bei Produkten mit Kundenbild sichtbar.
+             Inhalt baut js/modules/produkt-upload.js, eingeblendet von js/produkt.js. -->
+        <section class="product-upload reveal is-visible" id="product-upload" aria-label="Eigenes Bild hochladen" hidden>
+          <div id="product-upload-body"></div>
+        </section>
       </div>
     </section>
 

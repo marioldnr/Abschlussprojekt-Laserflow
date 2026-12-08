@@ -64,7 +64,7 @@ export function initCartDrawer() {
     <div class="cart-foot" data-cart-foot>
       <div class="cart-total"><span>Gesamt</span><strong data-cart-total></strong></div>
       <p class="cart-note">inkl. MwSt., zzgl. Versand</p>
-      <a class="button button-block" href="kasse.html">Zur Kasse</a>
+      <button class="button button-block" type="button" aria-disabled="true" title="Bestellung abschließen folgt mit US07 Task 4">Zur Kasse</button>
     </div>
   `;
 
@@ -165,7 +165,8 @@ function forgetBrowserCart() {
  * Nicht angemeldet → Anmeldefenster, danach geht es auf dieser Seite weiter.
  * @param {number} productId
  * @param {number} [quantity=1]
- * @param {number|null} [customerImageId=null] eigenes Bild (nur bei Produkten mit Kundenbild)
+ * @param {number|null} [customerImageId] eigenes Bild des Kunden (nur Produkte mit Kundenbild).
+ *   Ohne diese ID lehnt das Backend solche Produkte ab (422), deshalb wird sie mitgeschickt.
  * @returns {Promise<boolean>} true, wenn das Produkt im Warenkorb liegt
  */
 export async function addToCart(productId, quantity = 1, customerImageId = null) {

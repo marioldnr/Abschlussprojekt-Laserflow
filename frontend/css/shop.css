@@ -822,3 +822,93 @@ body.cart-is-open {
     align-self: flex-start;
   }
 }
+
+/* ---------- Upload-Bereich auf der Produktseite (US04 Task 4, js/modules/produkt-upload.js) ---------- */
+/* Ablagefläche und Ergebnis kommen aus bild-hochladen.css, hier nur Rahmen und Abstände. */
+
+.product-upload {
+  margin-top: 72px;
+  scroll-margin-top: 96px; /* Kopfzeile verdeckt die Überschrift nicht */
+}
+
+.product-upload .section-head {
+  margin-bottom: 28px;
+}
+
+.product-upload-card {
+  display: grid;
+  gap: 16px;
+  padding: 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.6);
+}
+
+.product-upload .upload-drop {
+  min-height: 240px;
+}
+
+.product-upload-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 4px;
+  color: var(--accent);
+  background: var(--glass-soft);
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+}
+
+/* Ladeanzeige: kleiner Kreis, der sich dreht */
+.product-upload-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.product-upload-status::before {
+  content: "";
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--glass-border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: product-upload-spin 0.9s linear infinite;
+}
+
+@keyframes product-upload-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* doppelte Klasse: bild-hochladen.css wird nach shop.css geladen und setzt sonst eine Linie oben */
+.product-upload .product-upload-result {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.product-upload-actions {
+  margin: 4px 0 0;
+}
+
+@media (max-width: 720px) {
+  .product-upload {
+    margin-top: 48px;
+  }
+
+  .product-upload-card {
+    padding: 18px;
+  }
+
+  .product-upload .product-upload-result {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-upload-status::before {
+    animation: none;
+  }
+}
