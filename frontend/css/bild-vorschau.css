@@ -2,8 +2,8 @@
  * LaserFlow – bild-vorschau.css (Vorschau des Freistellens, nur für bild-hochladen.html, US05 Task 4)
  *
  * Umschalter im Glas-Look (.button .button-ghost aus design.css), Schachbrett hinter dem
- * freigestellten Bild (zeigt die Transparenz), der Vergleich mit abgedunkeltem Original und die
- * Auswahl per Klick (Marker, Steuerleiste).
+ * freigestellten Bild (zeigt die Transparenz), die Vorschau "Auf Holz" und die Auswahl per Klick
+ * oder Pinsel (Overlay, Marker, Steuerleiste).
  * Farben, Schriften und Abstände nur aus den Variablen in design.css (docs/design.md, Abschnitt 4).
  */
 
@@ -14,7 +14,7 @@
   min-width: 0;
 }
 
-/* Umschalter: Freigestellt / Original / Vergleich nebeneinander, auf dem Handy umbrechend */
+/* Umschalter: Freigestellt / Original / Auf Holz / Auswählen nebeneinander, auf dem Handy umbrechend */
 .bild-vorschau-switch {
   display: flex;
   flex-wrap: wrap;
@@ -70,27 +70,32 @@
   background-position: 0 0, 0 10px, 10px -10px, -10px 0;
 }
 
-/* Vergleich: beide Bilder liegen in derselben Zelle übereinander */
-.bild-vorschau-compare {
-  display: grid;
-  place-items: center;
+/* Auf Holz: die Holzplatte mit der Gravur-Vorschau (Canvas aus holz-vorschau.js) */
+.bild-vorschau-wood {
+  position: relative;
   width: 100%;
+  max-width: 560px;
 }
 
-.bild-vorschau-compare > img {
-  grid-area: 1 / 1;
+.bild-vorschau-wood canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: calc(var(--radius) - 2px);
 }
 
-.bild-vorschau-compare .is-dimmed {
-  opacity: 0.25;
-  filter: grayscale(1);
+/* Heller Rand der Platte: innerer Schatten, damit sie wie ein Stück Holz wirkt. Der Farbton ist
+   fest, weil er zum Holz gehört und nicht zum Designsystem. Der Schatten liegt über dem Canvas. */
+.bild-vorschau-wood::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--radius) - 2px);
+  box-shadow: inset 0 0 18px rgba(40, 20, 8, 0.45);
+  pointer-events: none;
 }
 
-.bild-vorschau-compare .is-overlay {
-  opacity: 1;
-}
-
-.bild-vorschau-legend {
+.bild-vorschau-note {
   margin: 0;
   font-size: 0.85rem;
   color: var(--muted);
@@ -124,10 +129,26 @@
   pointer-events: none;
 }
 
-/* Wie beim Vergleich: Was nicht graviert wird, ist abgedunkelt, die Auswahl leuchtet darüber. */
+/* Was nicht graviert wird, ist abgedunkelt, die Auswahl leuchtet darüber. */
 .bild-vorschau-select .is-select-base {
   opacity: 0.3;
   filter: grayscale(1);
+}
+
+/* Pinsel: das Overlay liegt über dem Bild und zeigt die Striche. Es nimmt keine Eingaben an,
+   die Striche entstehen am Bild darunter. touch-action none, damit das Handy beim Malen nicht scrollt. */
+.bild-vorschau-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.bild-vorschau-select.is-brush {
+  cursor: crosshair;
+  touch-action: none;
 }
 
 .bild-vorschau-select.is-busy {

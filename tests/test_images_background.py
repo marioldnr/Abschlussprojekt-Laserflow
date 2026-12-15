@@ -337,3 +337,59 @@ def test_warm_up_swallows_errors(monkeypatch):
 
     monkeypatch.setattr(background, "_get_session", broken)
     background.warm_up()  # darf keine Ausnahme werfen
+
+
+# --------------------------------------------------------------------------- Pinsel (US05, Erweiterung)
+
+
+def brush(points, size=0.2, keep=True):
+    return selection.Stroke(points=tuple(points), size=size, keep=keep)
+
+
+def test_strokes_alone_use_the_stored_mask(fake_model):
+    background.remove_background(png_bytes(), cache_key="bild-1")
+    background.remove_background_with_selection(png_bytes(), "bild-1", [], strokes=[brush([(0.5, 0.5)])])
+
+    assert len(fake_model["calls"]) == 1  # u2net nur einmal, der Pinsel nutzt die Maske
+
+
+def test_strokes_alone_without_stored_mask_run_the_model_once(fake_model):
+    result = background.remove_background_with_selection(
+        png_bytes(), "bild-2", [], strokes=[brush([(0.5, 0.5)])]
+    )
+    assert result.motif_found is True
+    assert len(fake_model["calls"]) == 1
+
+
+def test_remove_stroke_after_the_clicks_overwrites_them(fake_model, fake_sam):
+    # Klick links behält die linke Hälfte, der Pinsel entfernt oben links danach wieder
+    result = background.remove_background_with_selection(
+        png_bytes(), "bild-1", [LEFT], strokes=[brush([(0.1, 0.1)], size=0.2, keep=False)]
+    )
+    cutout = Image.open(io.BytesIO(result.png)).convert("RGBA")
+    assert cutout.getpixel((10, 10))[3] == 0  # vorher deckend (u2net oben, SAM links), jetzt weg
+    assert cutout.getpixel((40, 10))[3] == 255  # außerhalb des Pinsels bleibt es, wie es war
+
+
+def test_keep_stroke_after_the_clicks_restores_what_clicks_left_out(fake_model, fake_sam):
+    # Klick links schneidet die rechte Hälfte weg, der Pinsel holt unten rechts wieder etwas zurück
+    result = background.remove_background_with_selection(
+        png_bytes(), "bild-1", [LEFT], strokes=[brush([(0.9, 0.9)], size=0.2, keep=True)]
+    )
+    cutout = Image.open(io.BytesIO(result.png)).convert("RGBA")
+    assert cutout.getpixel((90, 90))[:3] == (200, 200, 200)  # Farbe aus dem Original
+    assert cutout.getpixel((90, 90))[3] == 255
+
+
+def test_remove_stroke_over_everything_gives_no_motif(fake_model):
+    grid = [(x / 10, y / 10) for x in range(11) for y in range(11)]  # dicht genug, dass nichts übrig bleibt
+    result = background.remove_background_with_selection(
+        png_bytes(), "bild-1", [], strokes=[brush(grid, size=0.2, keep=False)]
+    )
+    assert result.motif_found is False
+    assert result.png is None
+
+
+def test_strokes_default_to_none_like_no_strokes(fake_model, fake_sam):
+    result = background.remove_background_with_selection(png_bytes(), "bild-1", [LEFT])
+    assert result.motif_found is True

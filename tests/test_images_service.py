@@ -717,7 +717,7 @@ def test_selection_uses_the_same_work_px(db, user, product, monkeypatch):
     image = service.upload_image(db, user, product.id, GOOD_PNG).image
     seen = {}
 
-    def fake(content, cache_key, points, work_px=None):
+    def fake(content, cache_key, points, work_px=None, strokes=None):
         seen["work_px"] = work_px
         return background.BackgroundResult(png=None, motif_found=False, motif_share=0.0, seconds=0.0)
 
@@ -745,3 +745,52 @@ def test_upload_starts_warm_up_only_once(db, user, product, monkeypatch):
     assert called.wait(timeout=5)
     time.sleep(0.05)  # ein zweiter Thread hätte jetzt Zeit, sich zu melden
     assert calls == [1]
+
+
+# --------------------------------------------------------------------------- Pinsel (US05, Erweiterung)
+
+BRUSH = selection.Stroke(points=((0.2, 0.5), (0.4, 0.5)), size=0.1, keep=True)
+
+
+def test_strokes_are_passed_to_the_background_step(db, user, product, monkeypatch):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    seen = {}
+
+    def fake(content, cache_key, points, work_px=None, strokes=None):
+        seen["points"] = points
+        seen["strokes"] = strokes
+        return background.BackgroundResult(png=None, motif_found=False, motif_share=0.0, seconds=0.0)
+
+    monkeypatch.setattr(background, "remove_background_with_selection", fake)
+    with pytest.raises(service.EmptySelectionError):
+        service.apply_selection_for(db, user, image.id, [], [BRUSH])
+
+    assert seen["points"] == []
+    assert seen["strokes"] == [BRUSH]
+
+
+def test_strokes_alone_save_a_new_cutout(db, user, product, model, local_uploads):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    outcome = service.apply_selection_for(db, user, image.id, [], [BRUSH])
+
+    assert outcome.motif_found is True
+    assert outcome.image.chosen_variant == service.VARIANT_BACKGROUND_REMOVED
+    assert (Path(local_uploads) / outcome.image.background_removed_path).read_bytes().startswith(PNG_HEADER)
+
+
+def test_empty_points_and_strokes_are_automatic_cutout(db, user, product, monkeypatch):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    called = []
+
+    def automatic(db_, user_, image_id):
+        called.append(image_id)
+        return "automatik"
+
+    def selection_step(*args, **kwargs):
+        raise AssertionError("Mit leerer Auswahl darf der Auswahl-Schritt nicht laufen")
+
+    monkeypatch.setattr(service, "remove_background_for", automatic)
+    monkeypatch.setattr(background, "remove_background_with_selection", selection_step)
+
+    assert service.apply_selection_for(db, user, image.id, [], []) == "automatik"
+    assert called == [image.id]

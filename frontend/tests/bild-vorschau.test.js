@@ -7,15 +7,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  BRUSH_SIZES,
   MAX_POINTS,
+  MAX_STROKES,
+  MAX_STROKE_POINTS,
   VIEW_BACKGROUND_REMOVED,
-  VIEW_COMPARE,
   VIEW_ORIGINAL,
   VIEW_SELECT,
+  VIEW_WOOD,
   activeVariant,
   addPoint,
+  addStroke,
   previewModes,
   relativePoint,
+  thinStroke,
+  undoLast,
 } from "../js/modules/bild-vorschau.js";
 
 const WITH_CUTOUT = {
@@ -31,20 +37,20 @@ const WITHOUT_CUTOUT = {
   chosen_variant: "original",
 };
 
-test("previewModes: mit Freistellbild gibt es Freigestellt, Original, Vergleich und Auswählen", () => {
-  assert.deepEqual(previewModes(WITH_CUTOUT), [VIEW_BACKGROUND_REMOVED, VIEW_ORIGINAL, VIEW_COMPARE, VIEW_SELECT]);
+test("previewModes: mit Freistellbild gibt es Freigestellt, Original, Auf Holz und Auswählen", () => {
+  assert.deepEqual(previewModes(WITH_CUTOUT), [VIEW_BACKGROUND_REMOVED, VIEW_ORIGINAL, VIEW_WOOD, VIEW_SELECT]);
 });
 
 test("previewModes: Auswählen gibt es nur mit Freistellbild", () => {
   assert.equal(previewModes(WITHOUT_CUTOUT).includes(VIEW_SELECT), false);
 });
 
-test("previewModes: ohne Freistellbild nur das Original (Umschalter entfällt)", () => {
-  assert.deepEqual(previewModes(WITHOUT_CUTOUT), [VIEW_ORIGINAL]);
+test("previewModes: ohne Freistellbild nur Original und Auf Holz", () => {
+  assert.deepEqual(previewModes(WITHOUT_CUTOUT), [VIEW_ORIGINAL, VIEW_WOOD]);
 });
 
 test("previewModes: fehlendes Feld zählt wie kein Freistellbild", () => {
-  assert.deepEqual(previewModes({ original_url: "/x" }), [VIEW_ORIGINAL]);
+  assert.deepEqual(previewModes({ original_url: "/x" }), [VIEW_ORIGINAL, VIEW_WOOD]);
 });
 
 test("activeVariant: gewählte Freistellung wird angezeigt, wenn es sie gibt", () => {
@@ -119,4 +125,92 @@ test("addPoint: der letzte freie Platz wird noch belegt", () => {
 
 test("addPoint: Höchstzahl ist 20, wie im Server", () => {
   assert.equal(MAX_POINTS, 20);
+});
+
+// --------------------------------------------------------------------------- Pinsel: addStroke, thinStroke, undoLast
+
+const STROKE = { points: [[0.1, 0.1], [0.2, 0.2]], size: 0.05, keep: true };
+
+test("addStroke: hängt den Strich an und lässt die alte Liste unverändert", () => {
+  const before = [STROKE];
+  const after = addStroke(before, { ...STROKE, keep: false });
+  assert.equal(after.length, 2);
+  assert.equal(after[1].keep, false);
+  assert.equal(before.length, 1);
+});
+
+test("addStroke: bei der Höchstzahl kommt dieselbe Liste zurück", () => {
+  const full = Array.from({ length: MAX_STROKES }, () => STROKE);
+  assert.equal(addStroke(full, STROKE), full);
+});
+
+test("addStroke: der letzte freie Platz wird noch belegt", () => {
+  const almostFull = Array.from({ length: MAX_STROKES - 1 }, () => STROKE);
+  assert.equal(addStroke(almostFull, STROKE).length, MAX_STROKES);
+});
+
+test("Pinsel-Grenzen und Größen stimmen mit dem Server überein", () => {
+  assert.equal(MAX_STROKES, 30);
+  assert.equal(MAX_STROKE_POINTS, 500);
+  assert.deepEqual(BRUSH_SIZES, { S: 0.02, M: 0.05, L: 0.1 });
+});
+
+test("thinStroke: nahe beieinander liegende Punkte fallen weg", () => {
+  const points = [[0.5, 0.5], [0.5001, 0.5], [0.5002, 0.5], [0.5, 0.5], [0.6, 0.5]];
+  const thinned = thinStroke(points, 0.004);
+  assert.deepEqual(thinned, [[0.5, 0.5], [0.6, 0.5]]);
+});
+
+test("thinStroke: der letzte Punkt bleibt immer, auch wenn er nah dran liegt", () => {
+  const points = [[0.5, 0.5], [0.6, 0.5], [0.6001, 0.5]];
+  const thinned = thinStroke(points, 0.004);
+  assert.deepEqual(thinned.at(-1), [0.6001, 0.5]);
+  assert.deepEqual(thinned[0], [0.5, 0.5]);
+});
+
+test("thinStroke: ein einzelner Punkt bleibt als einzelner Punkt (Tupfer)", () => {
+  assert.deepEqual(thinStroke([[0.3, 0.4]]), [[0.3, 0.4]]);
+});
+
+test("thinStroke: leerer Strich ergibt leere Liste", () => {
+  assert.deepEqual(thinStroke([]), []);
+});
+
+test("thinStroke: zu viele Punkte werden gleichmäßig verteilt, erster und letzter bleiben", () => {
+  const points = Array.from({ length: 1000 }, (_, i) => [i / 1000, 0.5]);
+  const thinned = thinStroke(points, 0, 500);
+  assert.equal(thinned.length, 500);
+  assert.deepEqual(thinned[0], [0, 0.5]);
+  assert.deepEqual(thinned.at(-1), [0.999, 0.5]);
+});
+
+test("thinStroke: ändert die Eingabe nicht", () => {
+  const points = [[0.1, 0.1], [0.2, 0.2], [0.3, 0.3]];
+  const copy = JSON.parse(JSON.stringify(points));
+  thinStroke(points, 0.5);
+  assert.deepEqual(points, copy);
+});
+
+test("undoLast: nimmt die letzte Aktion zurück und lässt den Rest", () => {
+  const point = { x: 0.2, y: 0.5, keep: true };
+  const history = [
+    { type: "point", point },
+    { type: "stroke", stroke: STROKE },
+    { type: "point", point: { x: 0.8, y: 0.5, keep: false } },
+  ];
+  const result = undoLast(history);
+  assert.deepEqual(result.points, [point]);
+  assert.deepEqual(result.strokes, [STROKE]);
+});
+
+test("undoLast: ein Strich als letzte Aktion fällt weg, Klicks bleiben", () => {
+  const history = [{ type: "point", point: { x: 0.2, y: 0.5, keep: true } }, { type: "stroke", stroke: STROKE }];
+  assert.deepEqual(undoLast(history), { points: [{ x: 0.2, y: 0.5, keep: true }], strokes: [] });
+});
+
+test("undoLast: leerer Verlauf ergibt leere Auswahl, Verlauf bleibt unverändert", () => {
+  const history = [{ type: "stroke", stroke: STROKE }];
+  assert.deepEqual(undoLast([]), { points: [], strokes: [] });
+  undoLast(history);
+  assert.equal(history.length, 1);
 });

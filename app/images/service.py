@@ -455,12 +455,16 @@ def remove_background_for(db: Session, user: User, image_id: int) -> BackgroundO
 
 
 def apply_selection_for(
-    db: Session, user: User, image_id: int, points: list[selection.SelectionPoint]
+    db: Session,
+    user: User,
+    image_id: int,
+    points: list[selection.SelectionPoint],
+    strokes: list[selection.Stroke] | None = None,
 ) -> BackgroundOutcome:
-    """Freistellen nach Auswahl per Klick (US05, Erweiterung).
+    """Freistellen nach Auswahl per Klick und Pinsel (US05, Erweiterung).
 
-    Ohne Punkte (Zurücksetzen) gibt es die automatische Freistellung wie bisher. Mit Punkten
-    wird nur das freigestellt, was der Kunde angeklickt hat. Bleibt nach der Auswahl nichts
+    Ohne Klicks und ohne Striche (Zurücksetzen) gibt es die automatische Freistellung wie bisher.
+    Sonst wird nur das freigestellt, was der Kunde ausgewählt hat. Bleibt nach der Auswahl nichts
     übrig, wird nichts gespeichert: Das Bild und seine Datei bleiben unverändert.
 
     Args:
@@ -468,6 +472,7 @@ def apply_selection_for(
         user: angemeldetes Konto (nur eigene Bilder).
         image_id: ID des Bildes.
         points: Klicks des Kunden (Reihenfolge egal, höchstens selection.MAX_POINTS).
+        strokes: Pinselstriche des Kunden (höchstens selection.MAX_STROKES). None wie leere Liste.
 
     Returns:
         BackgroundOutcome mit aktualisiertem Eintrag. Mit Auswahl ist ``message`` immer None.
@@ -478,7 +483,7 @@ def apply_selection_for(
         BackgroundRemovalError: das Modell hat versagt (503). Vorher wird chosen_variant
             auf "original" gesetzt und gespeichert.
     """
-    if not points:
+    if not points and not strokes:
         return remove_background_for(db, user, image_id)
 
     image = get_own_image(db, user, image_id)
@@ -487,7 +492,7 @@ def apply_selection_for(
     try:
         # Der Speicherpfad des Originals ist eindeutig pro Upload und dient als Cache-Schlüssel
         result = background.remove_background_with_selection(
-            content, image.original_path, points, work_px=work_px
+            content, image.original_path, points, work_px=work_px, strokes=strokes or []
         )
     except Exception as error:
         image.chosen_variant = VARIANT_ORIGINAL

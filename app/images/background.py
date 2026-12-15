@@ -278,11 +278,16 @@ def remove_background(content: bytes, cache_key: str | None = None, work_px: int
 
 
 def remove_background_with_selection(
-    content: bytes, cache_key: str, points: list[selection.SelectionPoint], work_px: int = DEFAULT_WORK_PX
+    content: bytes,
+    cache_key: str,
+    points: list[selection.SelectionPoint],
+    work_px: int = DEFAULT_WORK_PX,
+    strokes: list[selection.Stroke] | None = None,
 ) -> BackgroundResult:
-    """Freistellen wie remove_background, aber nur das, was der Kunde angeklickt hat (US05, Auswahl).
+    """Freistellen wie remove_background, aber nur das, was der Kunde ausgewählt hat (US05, Auswahl).
 
-    Die Auswahl wird mit dem u2net-Ergebnis kombiniert (siehe selection.apply_selection).
+    Die Klicks werden mit dem u2net-Ergebnis kombiniert (siehe selection.apply_selection), die
+    Pinselstriche danach angewendet (siehe selection.apply_strokes): Der Pinsel hat das letzte Wort.
     Anders als bei der Automatik zählt hier nur die untere Grenze: Ist nach der Auswahl
     weniger als MIN_SELECTION_SHARE übrig, gibt es kein Ergebnis (``motif_found`` False). Die
     obere Grenze gilt nicht, weil der Kunde bewusst gewählt hat und es sonst zu einem
@@ -291,8 +296,10 @@ def remove_background_with_selection(
     Args:
         content: Bild-Bytes.
         cache_key: Schlüssel für die gemerkte Maske und das SAM-Embedding (der Speicherpfad des Originals).
-        points: Klicks des Kunden (höchstens selection.MAX_POINTS). Leere Liste: wie automatisch.
+        points: Klicks des Kunden (höchstens selection.MAX_POINTS). Leere Liste: keine Klicks.
         work_px: Arbeitsgröße (längste Seite), siehe work_px_for.
+        strokes: Pinselstriche des Kunden (höchstens selection.MAX_STROKES). Nur Striche ohne
+            Klicks: Basis ist das u2net-Ergebnis. Leere Liste oder None: keine Striche.
 
     Returns:
         BackgroundResult wie bei remove_background.
@@ -300,7 +307,7 @@ def remove_background_with_selection(
     Raises:
         Alles, was ein Modell wirft (ImportError, Laufzeitfehler). Die Aufrufer fangen das (503).
     """
-    return _cut_out(content, cache_key=cache_key, points=points, work_px=work_px)
+    return _cut_out(content, cache_key=cache_key, points=points, work_px=work_px, strokes=strokes or [])
 
 
 def _model_mask(cache_key: str | None, work_px: int, rotated: Image.Image, use_cache: bool) -> tuple[Image.Image, float, bool]:
@@ -342,12 +349,20 @@ def _model_mask(cache_key: str | None, work_px: int, rotated: Image.Image, use_c
 
 # Heißt bewusst nicht _remove: so heißt in diesem Modul die rembg-Funktion (siehe _get_session).
 def _cut_out(
-    content: bytes, cache_key: str | None, points: list[selection.SelectionPoint], work_px: int
+    content: bytes,
+    cache_key: str | None,
+    points: list[selection.SelectionPoint],
+    work_px: int,
+    strokes: list[selection.Stroke] | None = None,
 ) -> BackgroundResult:
-    """Gemeinsamer Ablauf für Automatik (ohne Punkte) und Auswahl (mit Punkten).
+    """Gemeinsamer Ablauf für Automatik (ohne Auswahl) und Auswahl (mit Klicks und/oder Pinsel).
 
     Das Bild wird genau einmal gedreht. Die Drehung gilt auch für SAM, damit Klicke
     und Maske zu derselben Ausrichtung gehören wie das u2net-Ergebnis.
+
+    Reihenfolge bei einer Auswahl: u2net, dann SAM-Klicks, dann Pinselstriche. Die Striche
+    stehen am Ende, damit der Kunde mit dem Pinsel auch das korrigieren kann, was SAM falsch
+    getroffen hat. Gibt es Klicks oder Striche, gilt die Untergrenze MIN_SELECTION_SHARE.
 
     Am Ende steht genau eine Zeile im Log mit den Einzelzeiten (Stoppuhr). So sieht man im
     Terminal, wo die Zeit bleibt. Bei einer Maske aus dem Speicher steht "(gemerkt)" dahinter.
@@ -358,14 +373,20 @@ def _cut_out(
     rotated.thumbnail((work_px, work_px), Image.LANCZOS)  # nur verkleinern, Seitenverhältnis bleibt
     prepared = time.perf_counter() - started
 
-    raw, model_seconds, from_cache = _model_mask(cache_key, work_px, rotated, use_cache=bool(points))
+    edited = bool(points or strokes)
+    raw, model_seconds, from_cache = _model_mask(cache_key, work_px, rotated, use_cache=edited)
 
     selection_seconds = 0.0
-    if points:
+    if edited:
         began = time.perf_counter()
-        sel_key = None if cache_key is None else _cache_key(cache_key, work_px)
-        keep, remove = selection.selection_masks(sel_key, rotated, points, separate_keep=True)
-        cleaned = clean_alpha(selection.apply_selection(raw, keep, remove))
+        combined = raw
+        if points:
+            sel_key = None if cache_key is None else _cache_key(cache_key, work_px)
+            keep, remove = selection.selection_masks(sel_key, rotated, points, separate_keep=True)
+            combined = selection.apply_selection(combined, keep, remove)
+        if strokes:
+            combined = selection.apply_strokes(combined, rotated.convert("RGB"), strokes)
+        cleaned = clean_alpha(combined)
         selection_seconds = time.perf_counter() - began
         share = motif_share(cleaned)
         found = share >= MIN_SELECTION_SHARE  # mit dieser Auswahl bleibt nichts übrig, wenn False

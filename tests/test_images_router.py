@@ -501,3 +501,73 @@ def test_original_may_be_cached_by_the_browser(anna, product_id):
     response = anna.get(f"/api/images/{image_id}/original")
 
     assert response.headers["cache-control"] == "private, max-age=3600"
+
+
+# --------------------------------------------------------------------------- Pinsel (US05, Erweiterung)
+
+
+def stroke_body(points=None, size=0.05, keep=True):
+    return {"points": points if points is not None else [[0.2, 0.5], [0.4, 0.5]], "size": size, "keep": keep}
+
+
+def select_with_strokes(client, image_id, strokes, points=None):
+    body = {"points": points or [], "strokes": strokes}
+    return client.put(f"/api/images/{image_id}/selection", json=body)
+
+
+def test_stroke_only_selection_gives_200(anna, product_id, model, fake_sam):
+    image_id = upload(anna, product_id).json()["id"]
+    response = select_with_strokes(anna, image_id, [stroke_body()])
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["motif_found"] is True
+    assert data["chosen_variant"] == "background_removed"
+
+
+def test_stroke_with_keep_false_and_no_keep_flag(anna, product_id, model, fake_sam):
+    image_id = upload(anna, product_id).json()["id"]
+    body = {"points": [], "strokes": [{"points": [[0.5, 0.5]], "size": 0.02}]}
+    assert anna.put(f"/api/images/{image_id}/selection", json=body).status_code == 200
+
+
+def test_clicks_and_strokes_together_give_200(anna, product_id, model, fake_sam):
+    image_id = upload(anna, product_id).json()["id"]
+    response = select_with_strokes(anna, image_id, [stroke_body(keep=False)], points=[LEFT])
+    assert response.status_code == 200
+
+
+def test_stroke_with_500_points_is_allowed(anna, product_id, model, fake_sam):
+    image_id = upload(anna, product_id).json()["id"]
+    points = [[0.2, round(i / 500, 4)] for i in range(500)]
+    assert select_with_strokes(anna, image_id, [stroke_body(points=points)]).status_code == 200
+
+
+def test_empty_strokes_and_points_give_automatic_cutout(anna, product_id, model, fake_sam):
+    image_id = upload(anna, product_id).json()["id"]
+    response = select_with_strokes(anna, image_id, [])
+    assert response.status_code == 200
+    assert response.json()["motif_found"] is True
+
+
+@pytest.mark.parametrize(
+    "strokes",
+    [
+        [stroke_body()] * (selection.MAX_STROKES + 1),  # 31 Striche
+        [stroke_body(points=[[0.2, 0.5]] * 501)],  # 501 Punkte in einem Strich
+        [stroke_body(points=[])],  # Strich ohne Punkte
+        [stroke_body(points=[[1.5, 0.5], [0.2, 0.5]])],  # x über dem Rand
+        [stroke_body(points=[[0.2, -0.1]])],  # y unter Null
+        [stroke_body(size=0)],  # Pinsel ohne Dicke
+        [stroke_body(size=0.3)],  # Pinsel über 0,2
+        [{"points": [[0.2, 0.5]]}],  # Dicke fehlt
+    ],
+)
+def test_invalid_strokes_give_422(anna, product_id, model, fake_sam, strokes):
+    image_id = upload(anna, product_id).json()["id"]
+    assert select_with_strokes(anna, image_id, strokes).status_code == 422
+
+
+def test_old_body_with_points_only_still_works(anna, product_id, model, fake_sam):
+    image_id = upload(anna, product_id).json()["id"]
+    assert anna.put(f"/api/images/{image_id}/selection", json={"points": [LEFT]}).status_code == 200
