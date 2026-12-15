@@ -87,7 +87,7 @@ function renderUserMenu(user) {
   // Nur Komfort, der Schutz liegt im Backend.
   const productLink =
     user.role === "employee" || user.role === "admin"
-      ? '<a href="produkte-verwalten.html" role="menuitem">Produkte verwalten</a><a href="kunden.html" role="menuitem">Kunden</a>'
+      ? '<a href="produkte-verwalten.html" role="menuitem">Produkte verwalten</a><a href="kunden.html" role="menuitem">Kunden anzeigen</a>'
       : "";
   const adminLinks =
     user.role === "admin" ? '<a href="mitarbeiter.html" role="menuitem">Mitarbeiter verwalten</a>' : "";
