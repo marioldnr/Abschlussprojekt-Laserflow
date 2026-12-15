@@ -46,6 +46,15 @@ def local_uploads(tmp_path, monkeypatch):
     return tmp_path
 
 
+@pytest.fixture(autouse=True)
+def no_warm_up_and_empty_caches(monkeypatch):
+    """Kein Vorwärmen im Hintergrund in Tests, und jeder Test startet mit leeren Zwischenspeichern."""
+    monkeypatch.setattr(service, "WARM_UP_ENABLED", False)
+    service.clear_caches()
+    yield
+    service.clear_caches()
+
+
 @pytest.fixture
 def user(db):
     account = User(email="anna@example.de", password_hash="x", is_verified=True)
@@ -189,6 +198,7 @@ def test_unknown_image_is_not_found(db, user):
 
 def test_missing_file_in_storage_is_not_found(db, user, product, local_uploads):
     image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    service.clear_caches()  # sonst liefert der Zwischenspeicher das Original noch aus
     (Path(local_uploads) / image.original_path).unlink()
     with pytest.raises(service.ImageNotFoundError):
         service.original_file(image)
@@ -466,7 +476,9 @@ def test_selection_that_leaves_nothing_gives_422_and_keeps_old_cutout(db, user, 
     image = service.upload_image(db, user, product.id, GOOD_PNG).image
     old = service.remove_background_for(db, user, image.id).image.background_removed_path
 
-    # Dieselbe Hälfte behalten und entfernen: es bleibt nichts übrig
+    # Dieselbe Hälfte behalten und entfernen: es bleibt nichts übrig.
+    # Die gemerkte Maske (0,5) würde sonst weiterverwendet; der neue Fake soll aber greifen.
+    service.clear_caches()
     monkeypatch.setattr(background, "_run_model", fake_model(0.0))
     with pytest.raises(service.EmptySelectionError) as error:
         service.apply_selection_for(db, user, image.id, [LEFT, selection.SelectionPoint(0.2, 0.5, keep=False)])
@@ -516,6 +528,7 @@ def test_original_is_read_from_storage_only_once(db, user, product, monkeypatch)
         return real_read(key)
 
     monkeypatch.setattr(service.storage, "read_file", counting_read)
+    service.clear_caches()  # das Original liegt sonst schon seit dem Upload im Zwischenspeicher
     first, _ = service.original_file(image)
     second, _ = service.original_file(image)
 
@@ -613,3 +626,122 @@ def test_upload_still_works_when_cleanup_fails(db, user, product, monkeypatch):
 
     monkeypatch.setattr(service, "purge_expired_images", broken)
     assert service.upload_image(db, user, product.id, GOOD_PNG).image.id is not None
+
+
+# --------------------------------------------------------------------------- Tempo: Zwischenspeicher, Arbeitsgröße, Vorwärmen (US05)
+
+import threading  # noqa: E402
+import time  # noqa: E402
+
+
+def count_storage_reads(monkeypatch):
+    """Zählt die Lesezugriffe auf den Bildspeicher (Liste der Schlüssel)."""
+    calls = []
+    real_read = service.storage.read_file
+
+    def counting_read(key):
+        calls.append(key)
+        return real_read(key)
+
+    monkeypatch.setattr(service.storage, "read_file", counting_read)
+    return calls
+
+
+def test_original_is_not_read_from_storage_after_upload(db, user, product, monkeypatch):
+    monkeypatch.setattr(background, "_run_model", fake_model(0.5))
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    calls = count_storage_reads(monkeypatch)
+
+    service.remove_background_for(db, user, image.id)
+
+    assert calls == []  # das Original kam aus dem Zwischenspeicher des Uploads
+
+
+def test_cutout_is_served_from_cache_right_after_cutting(db, user, product, monkeypatch):
+    monkeypatch.setattr(background, "_run_model", fake_model(0.5))
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    outcome = service.remove_background_for(db, user, image.id)
+    calls = count_storage_reads(monkeypatch)
+
+    content, content_type = service.background_removed_file(outcome.image)
+    assert calls == []
+    assert content.startswith(PNG_HEADER)
+    assert content_type == "image/png"
+
+    service.clear_caches()  # wie nach einem Neustart des Servers
+    again, _ = service.background_removed_file(outcome.image)
+    assert calls == [outcome.image.background_removed_path]  # einmal aus dem Speicher geladen
+    assert again == content
+
+
+def test_purge_removes_original_cutout_and_masks_from_memory(db, user, product, monkeypatch):
+    monkeypatch.setattr(background, "_run_model", fake_model(0.5))
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    outcome = service.remove_background_for(db, user, image.id)
+    original = image.original_path
+    cutout = outcome.image.background_removed_path
+    assert original in service._original_cache
+    assert cutout in service._cutout_cache
+    assert any(key.startswith(f"{original}@") for key in background._mask_cache)
+
+    make_old(db, image, service.IMAGE_RETENTION_DAYS + 1)
+    service.purge_expired_images(db)
+
+    assert original not in service._original_cache
+    assert cutout not in service._cutout_cache
+    assert not any(key.startswith(f"{original}@") for key in background._mask_cache)
+
+
+@pytest.mark.parametrize(
+    ("width_mm", "height_mm", "expected"),
+    [(80, 60, 1200), (160, 120, 1580), (300, 200, 2000), (None, None, 1200)],
+)
+def test_work_px_follows_engraving_size(db, user, product, monkeypatch, width_mm, height_mm, expected):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image  # Upload mit 80 x 60 mm
+    product.engraving_width_mm, product.engraving_height_mm = width_mm, height_mm
+    db.commit()
+    seen = {}
+
+    def fake(content, cache_key=None, work_px=None):
+        seen["cache_key"] = cache_key
+        seen["work_px"] = work_px
+        return background.BackgroundResult(png=None, motif_found=False, motif_share=0.0, seconds=0.0)
+
+    monkeypatch.setattr(background, "remove_background", fake)
+    service.remove_background_for(db, user, image.id)
+
+    assert seen == {"cache_key": image.original_path, "work_px": expected}
+
+
+def test_selection_uses_the_same_work_px(db, user, product, monkeypatch):
+    image = service.upload_image(db, user, product.id, GOOD_PNG).image
+    seen = {}
+
+    def fake(content, cache_key, points, work_px=None):
+        seen["work_px"] = work_px
+        return background.BackgroundResult(png=None, motif_found=False, motif_share=0.0, seconds=0.0)
+
+    monkeypatch.setattr(background, "remove_background_with_selection", fake)
+    with pytest.raises(service.EmptySelectionError):
+        service.apply_selection_for(db, user, image.id, [LEFT])
+
+    assert seen["work_px"] == 1200
+
+
+def test_upload_starts_warm_up_only_once(db, user, product, monkeypatch):
+    monkeypatch.setattr(service, "WARM_UP_ENABLED", True)
+    monkeypatch.setattr(service, "_warm_up_started", False)
+    calls = []
+    called = threading.Event()
+
+    def fake_warm_up():
+        calls.append(1)
+        called.set()
+
+    monkeypatch.setattr(background, "warm_up", fake_warm_up)
+    service.upload_image(db, user, product.id, GOOD_PNG)
+    service.upload_image(db, user, product.id, GOOD_PNG)
+
+    assert called.wait(timeout=5)
+    time.sleep(0.05)  # ein zweiter Thread hätte jetzt Zeit, sich zu melden
+    assert calls == [1]

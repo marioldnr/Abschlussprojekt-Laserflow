@@ -29,6 +29,9 @@ from app.images import background, quality, selection
 from app.images.models import CustomerImage
 from app.orders.models import CartItem, OrderItem
 
+# Gleicher Name wie in background.py, damit alle Meldungen der Bildaufbereitung im Terminal erscheinen.
+logger = logging.getLogger("uvicorn.error.laserflow")
+
 # Höchstgröße laut Akzeptanzkriterium von US04. Genau 5 MB sind noch erlaubt.
 MAX_BYTES = 5 * 1024 * 1024
 
@@ -59,8 +62,6 @@ STATUS_DELETED = "deleted"
 # in einer Bestellung stecken, werden gelöscht. Warum: Kundenfotos zeigen oft Personen und
 # sollen nicht länger als nötig gespeichert bleiben (Datensparsamkeit, DSGVO).
 IMAGE_RETENTION_DAYS = 7
-
-logger = logging.getLogger(__name__)
 
 # Bildvarianten, die der Kunde wählen kann (Spalte chosen_variant in customer_images)
 VARIANT_ORIGINAL = "original"
@@ -279,6 +280,9 @@ def upload_image(db: Session, user: User, product_id: int, content: bytes) -> Up
 
     key = f"customer-images/{user.id}-{secrets.token_hex(8)}.{extension}"
     storage.save_file(key, content)
+    # Das Freistellen kommt meist direkt danach. Das Original ist dann schon im Speicher,
+    # es muss nicht erst wieder aus Neon geladen werden.
+    _remember(key, content)
 
     image = CustomerImage(
         user_id=user.id,
@@ -290,6 +294,9 @@ def upload_image(db: Session, user: User, product_id: int, content: bytes) -> Up
     db.add(image)
     db.commit()
     db.refresh(image)
+    # Modelle im Hintergrund vorwärmen: Der Kunde sieht jetzt das Ergebnis des Uploads und
+    # klickt danach. Bis dahin sind die Modelle geladen (siehe _start_warm_up).
+    _start_warm_up()
     return UploadResult(image=image, quality=result)
 
 
@@ -313,9 +320,36 @@ def get_own_image(db: Session, user: User, image_id: int) -> CustomerImage:
 # Warum: Bei der Auswahl per Klick wird das Original bei jedem Klick gebraucht. Liegt es in
 # Neon, müsste es jedes Mal neu über das Netz geladen werden (bis 5 MB). Originale ändern sich
 # nie (jeder Upload hat einen eigenen Pfad), deshalb kann der Inhalt nie veralten.
+# Der Zwischenspeicher gilt pro Serverprozess: Nach einem Neustart wird einmal aus Neon geladen.
 ORIGINAL_CACHE_SIZE = 8
 _original_cache: "OrderedDict[str, bytes]" = OrderedDict()
 _original_cache_lock = threading.Lock()
+
+# Zuletzt erzeugte Freistellbilder (Pfad -> PNG-Bytes), höchstens CUTOUT_CACHE_SIZE.
+# Warum: Die Vorschau holt das Freistellbild nach jedem Klick ab. Ohne Zwischenspeicher wäre
+# das jedes Mal ein Download aus Neon (bis mehrere MB).
+CUTOUT_CACHE_SIZE = 8
+_cutout_cache: "OrderedDict[str, bytes]" = OrderedDict()
+_cutout_cache_lock = threading.Lock()
+
+# Vorwärmen der KI-Modelle beim Hochladen (siehe _start_warm_up). Tests schalten es ab.
+WARM_UP_ENABLED = True
+_warm_up_started = False
+_warm_up_lock = threading.Lock()
+
+
+def _put(cache: OrderedDict, lock: threading.Lock, limit: int, path: str, content: bytes) -> None:
+    """Legt einen Eintrag in einen LRU-Zwischenspeicher und wirft die ältesten Einträge raus."""
+    with lock:
+        cache[path] = content
+        cache.move_to_end(path)
+        while len(cache) > limit:
+            cache.popitem(last=False)  # das am längsten nicht genutzte Bild fliegt raus
+
+
+def _remember(path: str, content: bytes) -> None:
+    """Merkt sich den Inhalt eines Originals im Zwischenspeicher (siehe ORIGINAL_CACHE_SIZE)."""
+    _put(_original_cache, _original_cache_lock, ORIGINAL_CACHE_SIZE, path, content)
 
 
 def original_file(image: CustomerImage) -> tuple[bytes, str]:
@@ -333,11 +367,38 @@ def original_file(image: CustomerImage) -> tuple[bytes, str]:
         content = storage.read_file(path)
         if content is None:
             raise ImageNotFoundError()
-        with _original_cache_lock:
-            _original_cache[path] = content
-            while len(_original_cache) > ORIGINAL_CACHE_SIZE:
-                _original_cache.popitem(last=False)
+        _remember(path, content)
     return content, storage.content_type_for(path)
+
+
+def clear_caches() -> None:
+    """Leert alle Zwischenspeicher dieses Moduls, auch die der Hintergrund-Erkennung.
+
+    Nur für Tests gedacht: Damit ein Test nicht von Bildern eines früheren Tests abhängt.
+    """
+    with _original_cache_lock:
+        _original_cache.clear()
+    with _cutout_cache_lock:
+        _cutout_cache.clear()
+    background.clear_caches()
+
+
+def _start_warm_up() -> None:
+    """Startet einmal pro Serverprozess im Hintergrund das Vorwärmen der KI-Modelle.
+
+    Warum im Hintergrund: Der Upload soll nicht auf das Laden der Modelle (mehrere Sekunden
+    und ~540 MB) warten. Ein Hintergrund-Thread (daemon) erledigt das, danach wartet der erste
+    Klick des Kunden nicht mehr darauf. Ohne rembg meldet background.warm_up nur einen Hinweis.
+    Ohne Änderung an app/main.py, weil der Upload-Aufruf die Stelle ist, an der es Sinn ergibt.
+    """
+    global _warm_up_started
+    if not WARM_UP_ENABLED:
+        return
+    with _warm_up_lock:
+        if _warm_up_started:
+            return
+        _warm_up_started = True
+    threading.Thread(target=background.warm_up, daemon=True, name="laserflow-warm-up").start()
 
 
 # --------------------------------------------------------------------------- Hintergrund entfernen (US05)
@@ -380,9 +441,11 @@ def remove_background_for(db: Session, user: User, image_id: int) -> BackgroundO
     """
     image = get_own_image(db, user, image_id)
     content, _ = original_file(image)
+    work_px = _work_px(db, image)
 
     try:
-        result = background.remove_background(content)
+        # Speicherpfad als Schlüssel: die Maske wird für Klicks gemerkt (siehe background.py)
+        result = background.remove_background(content, cache_key=image.original_path, work_px=work_px)
     except Exception as error:  # Modell fehlt oder ist abgestürzt: Original bleibt nutzbar
         image.chosen_variant = VARIANT_ORIGINAL
         db.commit()
@@ -420,9 +483,12 @@ def apply_selection_for(
 
     image = get_own_image(db, user, image_id)
     content, _ = original_file(image)
+    work_px = _work_px(db, image)
     try:
         # Der Speicherpfad des Originals ist eindeutig pro Upload und dient als Cache-Schlüssel
-        result = background.remove_background_with_selection(content, image.original_path, points)
+        result = background.remove_background_with_selection(
+            content, image.original_path, points, work_px=work_px
+        )
     except Exception as error:
         image.chosen_variant = VARIANT_ORIGINAL
         db.commit()
@@ -431,6 +497,30 @@ def apply_selection_for(
     if not result.motif_found:
         raise EmptySelectionError()
     return _store_background(db, user, image, result)
+
+
+def _work_px(db: Session, image: CustomerImage) -> int:
+    """Arbeitsgröße für das Freistellen, abhängig vom Gravurbereich des Produkts (siehe background.work_px_for).
+
+    Warum hier und nicht in background.py: Nur der Service kennt das Produkt. Fehlt das Produkt
+    oder hat es keinen Gravurbereich, gilt die Standardgröße (das Bild wurde dann ohnehin nicht
+    mit diesem Produkt hochgeladen).
+
+    Args:
+        db: Datenbank-Session.
+        image: das Bild, dessen Produkt gilt.
+
+    Returns:
+        Arbeitsgröße in Pixeln (längste Seite).
+    """
+    product = db.get(Product, image.product_id)
+    if product is None:
+        return background.DEFAULT_WORK_PX
+    try:
+        target = quality.target_size(product.engraving_width_mm, product.engraving_height_mm)
+    except quality.NoEngravingAreaError:
+        return background.DEFAULT_WORK_PX
+    return background.work_px_for(target)
 
 
 def _store_background(db: Session, user: User, image: CustomerImage, result) -> BackgroundOutcome:
@@ -453,6 +543,7 @@ def _store_background(db: Session, user: User, image: CustomerImage, result) -> 
     if result.motif_found:
         key = f"customer-images/{user.id}-{secrets.token_hex(8)}-freigestellt.png"
         storage.save_file(key, result.png)
+        _put(_cutout_cache, _cutout_cache_lock, CUTOUT_CACHE_SIZE, key, result.png)
         image.background_removed_path = key
         image.chosen_variant = VARIANT_BACKGROUND_REMOVED
         message = None
@@ -466,6 +557,8 @@ def _store_background(db: Session, user: User, image: CustomerImage, result) -> 
 
     if old_key:
         storage.delete_file(old_key)  # altes Freistellbild, z. B. bei erneutem Aufruf
+        with _cutout_cache_lock:
+            _cutout_cache.pop(old_key, None)  # der Zwischenspeicher darf nie eine gelöschte Datei ausliefern
     return BackgroundOutcome(image=image, motif_found=result.motif_found, message=message)
 
 
@@ -508,10 +601,18 @@ def background_removed_file(image: CustomerImage) -> tuple[bytes, str]:
     """
     if not image.background_removed_path:
         raise ImageNotFoundError()
-    content = storage.read_file(image.background_removed_path)
+    path = image.background_removed_path
+    with _cutout_cache_lock:
+        content = _cutout_cache.get(path)
+        if content is not None:
+            _cutout_cache.move_to_end(path)
     if content is None:
-        raise ImageNotFoundError()
-    return content, storage.content_type_for(image.background_removed_path)
+        # Nicht im Zwischenspeicher (z. B. nach einem Neustart): einmal aus dem Speicher laden
+        content = storage.read_file(path)
+        if content is None:
+            raise ImageNotFoundError()
+        _put(_cutout_cache, _cutout_cache_lock, CUTOUT_CACHE_SIZE, path, content)
+    return content, storage.content_type_for(path)
 
 
 # --------------------------------------------------------------------------- Löschfrist (Datenschutz)
@@ -549,19 +650,26 @@ def purge_expired_images(db: Session, now: datetime | None = None) -> int:
         return 0
 
     keys = []
+    originals = []  # Speicherpfade der Originale, für die gemerkte Masken gelöscht werden
     for image in expired:
         keys += [image.original_path, image.background_removed_path, image.processed_path]
+        originals.append(image.original_path)  # vor dem Leeren merken, bleibt aber am Eintrag stehen
         image.background_removed_path = None
         image.processed_path = None
         image.chosen_variant = None
         image.status = STATUS_DELETED
     db.commit()
 
+    for original in originals:
+        background.forget(original)  # gemerkte Masken und Embeddings weg, nach dem Löschen nichts mehr im Speicher
+
     for key in keys:
         if not key:
             continue
         with _original_cache_lock:
             _original_cache.pop(key, None)
+        with _cutout_cache_lock:
+            _cutout_cache.pop(key, None)
         try:
             storage.delete_file(key)
         except Exception:  # noqa: BLE001 - eine fehlende Datei hält die anderen nicht auf

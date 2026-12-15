@@ -256,6 +256,15 @@ def fake_model(share: float):
     return run
 
 
+@pytest.fixture(autouse=True)
+def no_warm_up_and_empty_caches(monkeypatch):
+    """Kein Vorwärmen im Hintergrund in Tests, und jeder Test startet mit leeren Zwischenspeichern."""
+    monkeypatch.setattr(service, "WARM_UP_ENABLED", False)
+    service.clear_caches()
+    yield
+    service.clear_caches()
+
+
 @pytest.fixture
 def model(monkeypatch):
     """Standard: Motiv mit 50 % Anteil. Tests setzen mit monkeypatch eigene Fakes."""

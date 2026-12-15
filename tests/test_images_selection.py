@@ -42,9 +42,9 @@ def opaque_rgba(width: int, height: int, share: float = 1.0) -> Image.Image:
 
 @pytest.fixture(autouse=True)
 def empty_cache():
-    selection._cache.clear()
+    background.clear_caches()  # leert auch die gemerkten u2net-Masken
     yield
-    selection._cache.clear()
+    background.clear_caches()
 
 
 @pytest.fixture
