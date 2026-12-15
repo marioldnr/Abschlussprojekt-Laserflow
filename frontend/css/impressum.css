@@ -1,0 +1,95 @@
+/*
+ * LaserFlow – impressum.css (nur für impressum.html): Kontaktformular unter den Angaben.
+ * Felder, Fehler und Buttons kommen aus components.css (docs/design.md, Abschnitt 11).
+ */
+
+.contact-form-card {
+  margin-top: 56px;
+  padding: 36px;
+  background: var(--surface);
+  border: 1px solid var(--glass-border);
+  border-radius: calc(var(--radius) * 1.6);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35), 0 0 40px rgba(151, 255, 255, 0.06);
+  scroll-margin-top: 96px;
+}
+
+.contact-form-card h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-head);
+  font-size: 1.9rem;
+}
+
+.contact-intro {
+  margin: 0 0 24px;
+  color: var(--muted);
+}
+
+.contact-form-card .form {
+  display: grid;
+  gap: 18px;
+}
+
+.contact-form-card .form-row,
+.contact-form-card .field {
+  margin-bottom: 0;
+}
+
+.contact-message {
+  min-height: 150px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.field-optional {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.field-hint {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  text-align: right;
+  color: var(--muted);
+}
+
+/* angemeldet: wer schreibt */
+.contact-sender {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 0.92rem;
+  color: var(--muted);
+  background: var(--glass-soft);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+}
+
+.contact-sender svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.contact-sender strong {
+  color: var(--text);
+}
+
+.contact-form-card .button[type="submit"] {
+  justify-self: start;
+}
+
+/* Honeypot: aus dem Bild geschoben, aber nicht display:none (manche Bots überspringen das) */
+.contact-trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+@media (max-width: 600px) {
+  .contact-form-card {
+    padding: 22px 18px;
+  }
+}

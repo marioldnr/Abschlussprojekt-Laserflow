@@ -1,46 +1,16 @@
 /*
  * LaserFlow – startseite.css (nur für index.html)
  *
- * Enthält nur, was es ausschließlich auf der Startseite gibt:
- * den "Über uns"-Bereich mit Lichtschein, Gravur-Schrift, Bildrahmen und Badge.
+ * Reihenfolge wie auf der Seite:
+ *   1. Hero mit Vorher/Nachher-Regler (Laserlinie)       .hero, .compare
+ *   2. Scroll-Story "So funktioniert's"                    .story
+ *   3. Geschenkidee mit Fotostapel                         .gift
+ *   4. Über uns (kurz)                                     .about-short
+ * Dazu das Kippen ([data-tilt]). Laserpunkt und Lichtschein: css/laser-cursor.css.
+ * Verhalten: js/startseite.js. Bei "Bewegung reduzieren" bleiben alle Animationen aus.
  */
 
-/* ---------- Über uns ---------- */
-
-.about {
-  position: relative;
-  padding: 100px 0 90px;
-  overflow: hidden;
-}
-
-/* weicher Lichtschein im Hintergrund, bewegt sich langsam */
-.glow {
-  position: absolute;
-  top: -20%;
-  right: -10%;
-  width: 640px;
-  height: 640px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--glow), transparent 65%);
-  filter: blur(20px);
-  animation: float 12s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.about-grid {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  gap: 64px;
-  align-items: center;
-}
-
-.about h1 {
-  font-size: clamp(2.3rem, 4.6vw, 3.8rem);
-  margin: 0 0 24px;
-}
-
-/* "eingraviert mit Licht": Farbverlauf, der wie ein Laserstrahl durch den Text wandert */
+/* "für immer in Holz.": Farbverlauf, der wie ein Laserstrahl durch den Text wandert */
 .engrave {
   display: inline-block;
   background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 40%, #fff 50%, var(--accent-2) 60%, var(--accent) 100%);
@@ -51,289 +21,61 @@
   animation: engrave 5s ease-in-out infinite;
 }
 
-.about-text p {
-  color: var(--muted);
-  max-width: 520px;
-}
+/* ---------- 1. Hero ---------- */
 
-.about-image {
+.hero {
   position: relative;
-}
-
-/* Bildrahmen: kippt leicht mit der Maus (startseite.js) und hat einen versetzten Akzentrahmen */
-.image-frame {
-  position: relative;
-  border-radius: var(--radius);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease);
-  transform-style: preserve-3d;
-}
-
-.about-image::before {
-  content: "";
-  position: absolute;
-  inset: 18px -18px -18px 18px;
-  border: 2px solid var(--accent);
-  border-radius: var(--radius);
-  z-index: -1;
-  transition: inset 0.4s var(--ease);
-}
-
-.about-image:hover::before {
-  inset: 26px -26px -26px 26px;
-}
-
-.about-image:hover .image-frame {
-  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.35);
-}
-
-.image-frame img {
-  width: 100%;
-  transition: transform 0.6s var(--ease);
-}
-
-.about-image:hover .image-frame img {
-  transform: scale(1.05);
-}
-
-/* Laserlinie, die über das Bild fährt */
-.laser-scan {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--accent-2);
-  box-shadow: 0 0 12px 3px var(--glow);
-  animation: scan 4s ease-in-out infinite;
-}
-
-.badge {
-  position: absolute;
-  left: -24px;
-  bottom: 28px;
-  padding: 14px 18px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font-family: var(--font-head);
-  font-weight: var(--head-weight);
-  font-size: 1.6rem;
-  line-height: 1;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25);
-  animation: bob 5s ease-in-out infinite;
-}
-
-.badge small {
-  display: block;
-  margin-top: 4px;
-  font-family: var(--font-body);
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--muted);
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-/* ---------- Kleine Bildschirme ---------- */
-
-@media (max-width: 900px) {
-  .about {
-    padding-top: 60px;
-  }
-
-  .about-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .about-image {
-    margin: 0 18px 0 0;
-  }
-}
-
-@media (max-width: 520px) {
-  .badge {
-    left: 10px;
-  }
-}
-
-/* ---------- Personalisieren: großer Bereich vor den Produkten ---------- */
-/* Foto und Gravur nebeneinander, darunter Text mit Geschenkidee, drei Schritten und Button. */
-
-.personalize {
-  padding-top: 40px;
-}
-
-.personalize-card {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 48px;
-  align-items: center;
-  padding: 44px;
-  background:
-    radial-gradient(circle at 18% 20%, var(--glass-soft), transparent 55%),
-    var(--surface);
-  border: 1px solid var(--glass-border);
-  border-radius: calc(var(--radius) * 2);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(151, 255, 255, 0.05);
-  overflow: hidden;
-}
-
-/* Vorher → Nachher */
-.personalize-visual {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 18px;
-  align-items: center;
-}
-
-.personalize-frame {
-  position: relative;
-  margin: 0;
-  border-radius: var(--radius);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  background: var(--bg-alt);
-  transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease);
-}
-
-.personalize-frame img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-/* leicht gegeneinander gedreht wie zwei hingelegte Bilder */
-.personalize-photo {
-  transform: rotate(-3deg) translateY(10px);
-}
-
-/* Das Brett bringt Kante und Schatten selbst mit: kein Rahmen, kein Hintergrund */
-.personalize-engraving {
-  overflow: visible;
-  background: none;
-  border: 0;
-  transform: rotate(2deg) translateY(-10px) scale(1.08);
-  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 26px var(--glow));
-}
-
-.personalize-engraving figcaption {
-  left: 12%;
-  top: 14%;
-}
-
-.personalize-engraving .laser-scan {
-  left: 7%;
-  right: 7%;
-}
-
-.personalize-card:hover .personalize-photo {
-  transform: rotate(-1deg) translateY(4px);
-}
-
-.personalize-card:hover .personalize-engraving {
-  transform: rotate(0deg) translateY(-4px) scale(1.1);
-}
-
-.personalize-frame figcaption {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  padding: 4px 10px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: var(--glass-text);
-  background: rgba(22, 20, 18, 0.72);
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  backdrop-filter: blur(6px);
-}
-
-/* Kreis mit Funkeln zwischen den Bildern ("KI + Laser") */
-.personalize-arrow {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  color: var(--accent);
-  background: var(--bg);
-  border: 1px solid var(--glass-border);
-  border-radius: 50%;
-  box-shadow: 0 0 24px var(--glow);
-  /* mittig per margin, weil die Animation "bob" transform benutzt */
-  margin: -26px 0 0 -26px;
-  animation: bob 5s ease-in-out infinite;
-}
-
-.personalize-text h2 {
-  margin: 0 0 18px;
-  font-size: clamp(2rem, 3.6vw, 3rem);
-  line-height: 1.1;
-}
-
-.personalize-text > p {
-  color: var(--muted);
-}
-
-.personalize-gift {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 14px 16px;
-  font-size: 0.95rem;
-  background: var(--glass-soft);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius);
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100vh - 70px);
+  min-height: calc(100svh - 70px);
+  padding: 72px 0 96px;
+  overflow: hidden;
 }
 
-.personalize-gift svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-  color: var(--accent);
+/* langsam wandernder Lichtfleck im Hintergrund */
+.hero-light {
+  position: absolute;
+  top: -25%;
+  right: -10%;
+  width: 720px;
+  height: 720px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow), transparent 65%);
+  filter: blur(30px);
+  opacity: 0.6;
+  animation: float 14s ease-in-out infinite;
+  pointer-events: none;
 }
 
-.personalize-gift strong {
-  color: var(--text);
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 64px;
+  align-items: center;
 }
 
-.personalize-steps {
+.hero h1 {
+  margin: 0 0 22px;
+  font-size: clamp(2.6rem, 5.4vw, 4.6rem);
+  line-height: 1.02;
+}
+
+.hero-lead {
+  max-width: 520px;
+  margin: 0 0 30px;
+  font-size: 1.08rem;
+  color: var(--muted);
+}
+
+.hero-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 20px;
-  margin: 22px 0 26px;
-  padding: 0;
-  list-style: none;
-  font-size: 0.9rem;
-}
-
-.personalize-steps li {
-  display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.personalize-steps span {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  font-size: 0.8rem;
-  color: var(--accent);
-  border: 1px solid var(--glass-border);
-  border-radius: 50%;
-}
-
-.personalize-price {
-  align-self: center;
-  font-size: 0.95rem;
+  gap: 10px 22px;
+  margin: 22px 0 0;
+  font-size: 0.92rem;
   color: var(--muted);
 }
 
@@ -343,31 +85,446 @@
   color: var(--text);
 }
 
-@media (max-width: 980px) {
-  .personalize-card {
-    grid-template-columns: 1fr;
-    gap: 36px;
-    padding: 32px;
-  }
+.hero-gift {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-@media (max-width: 560px) {
-  .personalize {
-    padding-top: 16px;
+.hero-gift svg {
+  color: var(--accent);
+}
+
+.hero-visual {
+  position: relative;
+  justify-self: center;
+  /* so breit, dass das Hochformat samt Hinweis in den Bildschirm passt */
+  width: min(100%, 440px, calc((100vh - 230px) * 654 / 984));
+  width: min(100%, 440px, calc((100svh - 230px) * 654 / 984));
+}
+
+/* Pfeil nach unten, wippt leicht */
+.hero-scroll {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  animation: bob 2.6s ease-in-out infinite;
+  transition: color 0.3s, border-color 0.3s;
+}
+
+.hero-scroll:hover {
+  color: var(--accent);
+  border-color: var(--glass-border);
+}
+
+/* ---------- Vorher/Nachher-Regler ---------- */
+/* --pos = Position der Laserlinie in %. Links davon die Gravur, rechts das Foto. */
+
+.compare {
+  position: relative;
+  aspect-ratio: 654 / 984;
+  border-radius: calc(var(--radius) * 1.8);
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.5), 0 0 60px rgba(151, 255, 255, 0.12);
+  transition: transform 0.4s var(--ease);
+  transform-style: preserve-3d;
+  touch-action: pan-y; /* waagrecht ziehen bewegt den Regler, senkrecht scrollt die Seite */
+}
+
+.compare img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.compare-engraving {
+  clip-path: inset(0 calc(100% - var(--pos)) 0 0);
+}
+
+/* die Laserlinie mit Leuchten und Funken */
+.compare-laser {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--pos);
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--accent-2);
+  box-shadow: 0 0 12px 3px var(--glow), 0 0 40px 8px rgba(151, 255, 255, 0.25);
+  pointer-events: none;
+}
+
+/* Griff in der Mitte */
+.compare-laser::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d2ffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") center / 22px no-repeat,
+    rgba(22, 20, 18, 0.75);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 0 20px var(--glow);
+  backdrop-filter: blur(6px);
+}
+
+/* kleine Funken, die an der Linie aufsteigen */
+.compare-sparks,
+.compare-sparks::before,
+.compare-sparks::after {
+  position: absolute;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff6d8;
+  box-shadow: 0 0 8px 2px rgba(255, 190, 110, 0.9);
+  animation: spark 1.4s ease-out infinite;
+}
+
+.compare-sparks {
+  top: 30%;
+}
+
+.compare-sparks::before,
+.compare-sparks::after {
+  content: "";
+  left: 0;
+}
+
+.compare-sparks::before {
+  top: 120px;
+  animation-delay: 0.45s;
+}
+
+.compare-sparks::after {
+  top: 260px;
+  animation-delay: 0.9s;
+}
+
+@keyframes spark {
+  0%   { opacity: 0; transform: translate(0, 0) scale(1); }
+  15%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(18px, -40px) scale(0.3); }
+}
+
+.compare-label {
+  position: absolute;
+  top: 14px;
+  padding: 4px 12px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--glass-text);
+  background: rgba(22, 20, 18, 0.7);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.compare-label-left {
+  left: 14px;
+}
+
+.compare-label-right {
+  right: 14px;
+}
+
+/* unsichtbarer Schieberegler über dem ganzen Bild: Maus, Finger und Tastatur */
+.compare-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.compare:has(.compare-range:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.compare-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.compare-hint svg {
+  color: var(--accent);
+}
+
+/* ---------- 2. Scroll-Story ---------- */
+/* Die Section ist 4 Bildschirme hoch; der Inhalt bleibt kleben (sticky), js/startseite.js setzt
+   --progress (0 bis 1) und markiert den aktiven Schritt. */
+
+.story {
+  position: relative;
+  height: 400vh;
+  background: var(--bg-alt);
+}
+
+.story-sticky {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 90px 0 40px;
+  overflow: hidden;
+  --progress: 0;
+}
+
+.story-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 64px;
+  align-items: center;
+  width: 100%;
+}
+
+.story-text h2 {
+  margin: 0 0 28px;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1.1;
+}
+
+.story-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-steps li {
+  display: flex;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  opacity: 0.38;
+  transition: opacity 0.5s var(--ease), background 0.5s var(--ease), border-color 0.5s var(--ease), transform 0.5s var(--ease);
+}
+
+.story-steps li.is-active {
+  opacity: 1;
+  background: var(--glass-soft);
+  border-color: var(--glass-border);
+  transform: translateX(8px);
+}
+
+.story-steps li.is-done {
+  opacity: 0.6;
+}
+
+.story-steps h3 {
+  margin: 2px 0 4px;
+  font-size: 1.25rem;
+}
+
+.story-steps p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.story-number {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-weight: 600;
+  color: var(--accent);
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+}
+
+.story-steps li.is-active .story-number {
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: 0 0 18px var(--glow);
+}
+
+.story-progress {
+  height: 3px;
+  margin-top: 22px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.story-progress span {
+  display: block;
+  height: 100%;
+  width: calc(var(--progress) * 100%);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 12px var(--glow);
+}
+
+/* Bühne: Foto, Freistellung und Gravur liegen deckungsgleich übereinander */
+.story-stage {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 400px, calc((100vh - 170px) * 654 / 984));
+  width: min(100%, 400px, calc((100svh - 170px) * 654 / 984));
+  aspect-ratio: 654 / 984;
+}
+
+.story-frame {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--radius) * 1.6);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  /* Schachbrett zeigt nach dem Freistellen die Transparenz, wie in der App */
+  background:
+    conic-gradient(#2c2824 25%, #221f1b 0 50%, #2c2824 0 75%, #221f1b 0) 0 0 / 22px 22px;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45);
+  transition: transform 0.6s var(--ease), opacity 0.6s var(--ease);
+}
+
+.story-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Werte setzt js/startseite.js als Variablen (0 bis 1) */
+.story-photo {
+  opacity: calc(1 - var(--cut, 0));
+}
+
+.story-cut {
+  opacity: var(--cut, 0);
+}
+
+/* Gravur wächst Zeile für Zeile von oben nach unten, wie beim Rastergravieren */
+.story-engrave {
+  clip-path: inset(0 0 calc((1 - var(--engrave, 0)) * 100%) 0);
+}
+
+.story-laser {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--engrave, 0) * 100%);
+  height: 3px;
+  margin-top: -1.5px;
+  background: var(--accent-2);
+  box-shadow: 0 0 14px 4px var(--glow);
+  opacity: var(--laser, 0);
+}
+
+/* Schritt 4: das fertige Brett schiebt sich davor */
+.story-board {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112%;
+  max-width: none;
+  height: auto;
+  opacity: var(--board, 0);
+  transform: translate(-50%, -50%) rotate(calc(var(--board, 0) * -4deg)) scale(calc(0.8 + var(--board, 0) * 0.12));
+  filter: drop-shadow(0 0 40px rgba(151, 255, 255, 0.18));
+  pointer-events: none;
+}
+
+.story-frame {
+  opacity: calc(1 - var(--board, 0) * 0.9);
+  transform: scale(calc(1 - var(--board, 0) * 0.06));
+}
+
+/* ---------- Kleine Bildschirme: Hero und Story ---------- */
+
+@media (max-width: 900px) {
+  .hero {
+    min-height: auto;
+    padding: 48px 0 88px;
   }
 
-  .personalize-card {
-    padding: 22px 18px 26px;
+  .hero-grid {
+    grid-template-columns: 1fr;
+    gap: 40px;
   }
 
-  .personalize-visual {
-    gap: 10px;
+  .hero-visual {
+    width: min(100%, 360px);
   }
 
-  .personalize-arrow {
-    width: 40px;
-    height: 40px;
-    margin: -20px 0 0 -20px;
+  .story-sticky {
+    align-items: flex-start;
+    padding: 76px 0 24px;
+  }
+
+  .story-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .story-text h2 {
+    margin-bottom: 12px;
+    font-size: 1.6rem;
+  }
+
+  /* auf dem Handy nur den aktiven Schritt zeigen */
+  .story-steps li:not(.is-active) {
+    display: none;
+  }
+
+  .story-steps li.is-active {
+    transform: none;
+  }
+
+  .story-stage {
+    order: -1;
+    width: auto;
+    height: 46vh;
+    height: 46svh;
+  }
+
+  .story-stage .story-frame {
+    left: 50%;
+    right: auto;
+    width: calc(46svh * 654 / 984);
+    transform: translateX(-50%) scale(calc(1 - var(--board, 0) * 0.06));
+  }
+
+  .story-board {
+    width: calc(46svh * 654 / 984 * 1.12);
+  }
+
+  .story-text .eyebrow {
+    display: none;
   }
 }
 
@@ -556,12 +713,115 @@
   }
 }
 
+
+/* ---------- 4. Über uns (kurz) ---------- */
+
+.about-short-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 64px;
+  align-items: center;
+}
+
+/* der ganze Abschnitt ist ein Link auf ueber-uns.html */
+.about-link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: calc(var(--radius) * 1.6);
+}
+
+.about-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 12px;
+}
+
+.about-more {
+  display: inline-flex;
+  gap: 8px;
+  margin-top: 8px;
+  font-weight: 500;
+  color: var(--accent);
+  transition: gap 0.3s var(--ease);
+}
+
+.about-link:hover .about-more {
+  gap: 14px;
+}
+
+.about-link:hover .about-facts li {
+  border-color: var(--glass-border);
+}
+
+.about-short h2 {
+  margin: 0 0 18px;
+  font-size: clamp(1.9rem, 3.2vw, 2.6rem);
+}
+
+.about-short p {
+  max-width: 560px;
+  color: var(--muted);
+}
+
+.about-facts {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about-facts li {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.3s, transform 0.4s var(--ease);
+}
+
+.about-facts li:hover {
+  border-color: var(--glass-border);
+  transform: translateX(6px);
+}
+
+.about-facts strong {
+  min-width: 72px;
+  font-family: var(--font-head);
+  font-size: 1.7rem;
+  color: var(--accent);
+}
+
+.about-facts span {
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .about-short-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}
+
+/* ---------- 3D-Kippen: Produktkacheln und Regler (js/startseite.js setzt --rx/--ry) ---------- */
+
+.tile[data-tilted] {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px);
+}
+
+/* ---------- Bewegung reduzieren ---------- */
+
 @media (prefers-reduced-motion: reduce) {
+  .hero-light,
+  .hero-scroll,
+  .compare-sparks,
+  .compare-sparks::before,
+  .compare-sparks::after,
   .gift-photo,
-  .gift-badge,
-  .personalize-frame,
-  .personalize-arrow {
-    transition: none;
+  .gift-badge {
     animation: none;
+    transition: none;
   }
 }
