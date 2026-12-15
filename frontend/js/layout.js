@@ -83,10 +83,12 @@ function renderUserMenu(user) {
     return;
   }
 
-  // Produkte verwalten: Mitarbeiter und Admins (US14). Mitarbeiter verwalten: nur Admins (US15).
+  // Produkte verwalten und Kunden: Mitarbeiter und Admins (US14, USxx). Mitarbeiter verwalten: nur Admins (US15).
   // Nur Komfort, der Schutz liegt im Backend.
   const productLink =
-    user.role === "employee" || user.role === "admin" ? '<a href="produkte-verwalten.html" role="menuitem">Produkte verwalten</a>' : "";
+    user.role === "employee" || user.role === "admin"
+      ? '<a href="produkte-verwalten.html" role="menuitem">Produkte verwalten</a><a href="kunden.html" role="menuitem">Kunden</a>'
+      : "";
   const adminLinks =
     user.role === "admin" ? '<a href="mitarbeiter.html" role="menuitem">Mitarbeiter verwalten</a>' : "";
 
