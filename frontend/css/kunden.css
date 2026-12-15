@@ -1,0 +1,388 @@
+/*
+ * LaserFlow – kunden.css (nur für kunden.html): Kundenliste für Mitarbeiter (USxx).
+ * Tabelle auf großen Bildschirmen, Karten auf dem Handy. Stammdaten in einem <dialog>.
+ */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.customers-head h1 {
+  margin: 0 0 10px;
+  font-size: clamp(2.2rem, 4vw, 3.2rem);
+}
+
+.customers-intro {
+  margin: 0 0 28px;
+  color: var(--muted);
+}
+
+.customers-panel {
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.6);
+}
+
+/* ---------- Suche und Filter ---------- */
+
+.customers-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.customers-search {
+  position: relative;
+  flex: 1 1 320px;
+  max-width: 460px;
+}
+
+.customers-search svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  margin-top: -9px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.customers-search .input {
+  padding-left: 42px;
+}
+
+.customers-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.customers-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.customers-filter:hover {
+  color: var(--text);
+  border-color: var(--glass-border);
+}
+
+.customers-filter[aria-pressed="true"] {
+  color: var(--glass-text);
+  background: var(--glass-strong);
+  border-color: var(--glass-border);
+}
+
+.customers-filter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.customers-filter-count {
+  min-width: 22px;
+  padding: 1px 7px;
+  font-size: 0.78rem;
+  text-align: center;
+  background: var(--bg);
+  border-radius: 999px;
+}
+
+.customers-result {
+  margin: 18px 0 10px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* ---------- Tabelle ---------- */
+
+.customers-table-wrap {
+  overflow-x: auto;
+}
+
+.customers-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.customers-table th {
+  padding: 10px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.customers-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.customers-table .is-number {
+  text-align: right;
+}
+
+.customers-table .is-nowrap {
+  white-space: nowrap;
+}
+
+.customers-table tbody tr {
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.customers-table tbody tr:hover,
+.customers-table tbody tr:focus-within {
+  background: var(--glass-soft);
+}
+
+/* der Name ist ein Button: per Tastatur erreichbar, öffnet die Stammdaten */
+.customer-open {
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: var(--text);
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.customer-open:hover,
+.customer-open:focus-visible {
+  color: var(--accent);
+}
+
+.customer-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.customer-number {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.customer-deleted-name {
+  font-style: italic;
+  color: var(--muted);
+}
+
+/* Status-Schild */
+.customer-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.customer-badge.is-active {
+  color: var(--success);
+  background: var(--success-bg);
+  border-color: transparent;
+}
+
+.customer-badge.is-unverified {
+  color: #f4d58d;
+  background: rgba(244, 213, 141, 0.1);
+  border-color: transparent;
+}
+
+.customer-badge.is-deleted {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: transparent;
+}
+
+.customers-empty {
+  margin: 24px 0 8px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---------- Stammdaten (Dialog) ---------- */
+
+.customer-dialog {
+  width: min(560px, calc(100% - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 28px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--glass-border);
+  border-radius: calc(var(--radius) * 1.6);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 40px rgba(151, 255, 255, 0.08);
+}
+
+.customer-dialog::backdrop {
+  background: rgba(10, 9, 8, 0.7);
+  backdrop-filter: blur(3px);
+}
+
+.customer-dialog-head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.customer-dialog-head .eyebrow {
+  margin: 0 0 4px;
+}
+
+.customer-dialog-head h2 {
+  margin: 0;
+  font-size: 1.9rem;
+}
+
+.customer-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.customer-dialog-close:hover,
+.customer-dialog-close:focus-visible {
+  color: var(--accent);
+  border-color: var(--glass-border);
+}
+
+.customer-data {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 20px;
+  margin: 0 0 24px;
+}
+
+.customer-data dt {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.customer-data dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.customer-orders-title {
+  margin: 0 0 10px;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.customer-orders {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.customer-orders li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 16px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.customer-orders strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-orders .customer-order-meta {
+  grid-column: 1 / -1;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.customer-no-orders {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ---------- Handy: Zeilen als Karten ---------- */
+
+@media (max-width: 760px) {
+  .customers-panel {
+    padding: 16px;
+  }
+
+  .customers-table thead {
+    display: none;
+  }
+
+  .customers-table,
+  .customers-table tbody,
+  .customers-table tr,
+  .customers-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .customers-table tr {
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .customers-table td {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .customers-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+
+  .customers-table .is-number {
+    text-align: left;
+  }
+
+  .customer-data {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .customer-data dd {
+    margin-bottom: 8px;
+  }
+}
