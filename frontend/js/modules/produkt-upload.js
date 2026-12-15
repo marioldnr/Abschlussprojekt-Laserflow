@@ -182,7 +182,7 @@ export function initProductUpload(root, product, deps = {}) {
     current = image;
     renderPreview(preview, image, {
       onVariantChange: (variant) => saveVariant(image, variant),
-      onSelectionChange: (points) => saveSelection(image, points),
+      onSelectionChange: (selection) => saveSelection(image, selection),
     });
     notice.textContent = message ?? "";
     notice.hidden = !message;
@@ -224,10 +224,12 @@ export function initProductUpload(root, product, deps = {}) {
     }
   }
 
-  async function saveSelection(image, points) {
+  /** Schickt die ganze Auswahl (Klicks `points` und Pinselstriche `strokes`, siehe bild-vorschau.js). */
+  async function saveSelection(image, selection) {
     hideMessages();
     try {
-      const updated = await request(`/images/${image.id}/selection`, { method: "PUT", body: { points } });
+      const body = { points: selection.points, strokes: selection.strokes };
+      const updated = await request(`/images/${image.id}/selection`, { method: "PUT", body });
       current = { ...image, ...updated };
       return updated;
     } catch (problem) {

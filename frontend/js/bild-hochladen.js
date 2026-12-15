@@ -10,9 +10,9 @@
  *      dann an POST /api/images geschickt. Das Backend prüft die Datei und die Bildqualität.
  *   4. Hintergrund entfernen (POST /api/images/{id}/remove-background, US05). Dauert einige
  *      Sekunden, die Ablagefläche ist währenddessen gesperrt.
- *   5. Ergebnis zeigen: Vorschau (Freigestellt, Original, Vergleich, Auswählen), Produkt, Basispreis,
+ *   5. Ergebnis zeigen: Vorschau (Freigestellt, Original, Auf Holz, Auswählen), Produkt, Basispreis,
  *      Hinweise. Die Wahl der Variante speichert die Seite sofort (PUT /api/images/{id}/variant).
- *      Klicks in der Auswahl gehen als Ganzes an PUT /api/images/{id}/selection.
+ *      Klicks und Pinselstriche in der Auswahl gehen als Ganzes an PUT /api/images/{id}/selection.
  *   6. Nach jedem gespeicherten Ergebnis meldet die Seite das Ereignis `laserflow:image-ready`
  *      (siehe docs/module/bild-upload.md, Abschnitt „Ereignis laserflow:image-ready“).
  *
@@ -279,14 +279,16 @@ async function saveVariant(image, product, variant) {
 }
 
 /**
- * Schickt alle Klicks der Auswahl an den Server (PUT /api/images/{id}/selection). Die Antwort ist
- * das neu freigestellte Bild. Ohne Punkte kommt die automatische Freistellung zurück.
- * Gibt das neue Bild zurück, bei Fehler null (die Vorschau setzt die Punkte dann zurück).
+ * Schickt die ganze Auswahl an den Server (PUT /api/images/{id}/selection): alle Klicks (`points`)
+ * und alle Pinselstriche (`strokes`, je {points: [[x, y], ...], size, keep}). Die Antwort ist das
+ * neu freigestellte Bild. Ohne Klicks und Striche kommt die automatische Freistellung zurück.
+ * Gibt das neue Bild zurück, bei Fehler null (die Vorschau setzt die Auswahl dann zurück).
  */
-async function saveSelection(image, product, points) {
+async function saveSelection(image, product, selection) {
   hideMessages();
   try {
-    const updated = await requestJson(`/images/${image.id}/selection`, { method: "PUT", body: { points } });
+    const body = { points: selection.points, strokes: selection.strokes };
+    const updated = await requestJson(`/images/${image.id}/selection`, { method: "PUT", body });
     announceImageReady(updated, product);
     return updated;
   } catch (error) {
@@ -320,7 +322,7 @@ function setBusy(value) {
 function showResult(image, product, message = null) {
   renderPreview(elements.preview, image, {
     onVariantChange: (variant) => saveVariant(image, product, variant),
-    onSelectionChange: (points) => saveSelection(image, product, points),
+    onSelectionChange: (selection) => saveSelection(image, product, selection),
   });
   elements.resultProduct.textContent = product.name;
   elements.resultPrice.textContent = `Basispreis: ${formatPrice(product.price_cent)}`;

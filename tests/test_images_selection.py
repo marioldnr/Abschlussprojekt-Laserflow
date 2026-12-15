@@ -42,9 +42,9 @@ def opaque_rgba(width: int, height: int, share: float = 1.0) -> Image.Image:
 
 @pytest.fixture(autouse=True)
 def empty_cache():
-    selection._cache.clear()
+    background.clear_caches()  # leert auch die gemerkten u2net-Masken
     yield
-    selection._cache.clear()
+    background.clear_caches()
 
 
 @pytest.fixture
@@ -337,3 +337,101 @@ def test_separate_keep_returns_one_mask_per_click(fake_sam):
     keep, remove = selection.selection_masks("bild-1", image(), points, separate_keep=True)
     assert isinstance(keep, list) and len(keep) == 2
     assert remove is None
+
+
+# --------------------------------------------------------------------------- Pinsel (US05, Erweiterung)
+
+GREY = (10, 20, 30)
+
+
+def stroke(points, size=0.1, keep=True):
+    """Pinselstrich wie vom Frontend: Punkte relativ zum Bild, Dicke relativ zur Breite."""
+    return selection.Stroke(points=tuple(points), size=size, keep=keep)
+
+
+def test_stroke_mask_draws_a_line_between_its_points():
+    mask = selection.stroke_mask((100, 100), [stroke([(0.1, 0.5), (0.9, 0.5)], size=0.1)], keep=True)
+    assert mask.shape == (100, 100)
+    assert mask[50, 10] and mask[50, 50] and mask[50, 90]  # auf der Linie
+    assert not mask[10, 50] and not mask[90, 50]  # weit weg von der Linie
+
+
+def test_stroke_width_follows_size_of_image_width():
+    # Dicke 0,1 von 100 px = 10 px, also reicht die Linie etwa 5 px über und unter die Mitte
+    mask = selection.stroke_mask((100, 100), [stroke([(0.1, 0.5), (0.9, 0.5)], size=0.1)], keep=True)
+    rows = np.flatnonzero(mask[:, 50])
+    assert 9 <= len(rows) <= 11
+    assert rows.min() >= 44 and rows.max() <= 56
+
+
+def test_single_point_gives_a_disc():
+    mask = selection.stroke_mask((100, 100), [stroke([(0.5, 0.5)], size=0.2)], keep=True)
+    assert mask[50, 50]
+    assert not mask[0, 0]
+    assert mask.sum() > 200  # Kreis mit Radius 10 px, also etwa 314 Pixel
+
+
+def test_very_thin_stroke_is_at_least_one_pixel():
+    mask = selection.stroke_mask((100, 100), [stroke([(0.5, 0.5)], size=0.001)], keep=True)
+    assert mask.sum() >= 1
+
+
+def test_stroke_mask_keeps_keep_and_remove_apart():
+    strokes = [stroke([(0.1, 0.1)], keep=True), stroke([(0.9, 0.9)], keep=False)]
+    keep_mask = selection.stroke_mask((100, 100), strokes, keep=True)
+    remove_mask = selection.stroke_mask((100, 100), strokes, keep=False)
+    assert keep_mask[10, 10] and not keep_mask[90, 90]
+    assert remove_mask[90, 90] and not remove_mask[10, 10]
+
+
+def test_stroke_mask_is_none_without_strokes_of_that_mode():
+    only_keep = [stroke([(0.5, 0.5)], keep=True)]
+    assert selection.stroke_mask((100, 100), only_keep, keep=False) is None
+    assert selection.stroke_mask((100, 100), [], keep=True) is None
+
+
+def test_keep_stroke_takes_original_colour_and_full_alpha():
+    base = Image.new("RGBA", (100, 100), (0, 0, 0, 0))  # u2net hat hier nichts gefunden
+    original = Image.new("RGB", (100, 100), GREY)
+    result = np.asarray(selection.apply_strokes(base, original, [stroke([(0.1, 0.5), (0.9, 0.5)], keep=True)]))
+    assert tuple(result[50, 50]) == (*GREY, 255)
+    assert result[0, 0, 3] == 0  # außerhalb des Strichs bleibt es wie vorher
+
+
+def test_remove_stroke_sets_alpha_to_zero():
+    base = Image.new("RGBA", (100, 100), (200, 0, 0, 255))
+    original = Image.new("RGB", (100, 100), GREY)
+    result = np.asarray(selection.apply_strokes(base, original, [stroke([(0.5, 0.5)], size=0.2, keep=False)]))
+    assert result[50, 50, 3] == 0
+    assert result[0, 0, 3] == 255
+    assert tuple(result[50, 50, :3]) == (200, 0, 0)  # Farbe wird beim Entfernen nicht geändert
+
+
+def test_later_stroke_wins_where_strokes_overlap():
+    base = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    original = Image.new("RGB", (100, 100), GREY)
+    keep = stroke([(0.5, 0.5)], size=0.2, keep=True)
+    remove = stroke([(0.5, 0.5)], size=0.2, keep=False)
+    assert np.asarray(selection.apply_strokes(base, original, [keep, remove]))[50, 50, 3] == 0
+    # Umgekehrt: zu viel entfernt, dann mit "Behalten" zurückgemalt
+    assert np.asarray(selection.apply_strokes(base, original, [remove, keep]))[50, 50, 3] == 255
+
+
+def test_apply_strokes_does_not_change_the_inputs():
+    base = Image.new("RGBA", (100, 100), (1, 2, 3, 255))
+    original = Image.new("RGB", (100, 100), GREY)
+    selection.apply_strokes(base, original, [stroke([(0.5, 0.5)], size=0.2, keep=False)])
+    assert base.getpixel((50, 50)) == (1, 2, 3, 255)
+    assert original.getpixel((50, 50)) == GREY
+
+
+def test_apply_strokes_without_strokes_is_a_copy_of_base():
+    base = Image.new("RGBA", (10, 10), (5, 6, 7, 128))
+    result = selection.apply_strokes(base, Image.new("RGB", (10, 10)), [])
+    assert result is not base
+    assert result.getpixel((3, 3)) == (5, 6, 7, 128)
+
+
+def test_stroke_limits_match_the_frontend_constants():
+    assert selection.MAX_STROKES == 30
+    assert selection.MAX_STROKE_POINTS == 500

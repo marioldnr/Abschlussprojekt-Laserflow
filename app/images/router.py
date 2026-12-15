@@ -124,18 +124,25 @@ def set_selection(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Freistellen nach Auswahl per Klick (US05, Erweiterung).
+    """Freistellen nach Auswahl per Klick und Pinsel (US05, Erweiterung).
 
-    Der Body enthält alle Klicks des Kunden (``points``), nicht nur den neuen. Jeder Aufruf
-    ersetzt das Freistellbild. Leere Liste: wieder die automatische Freistellung.
+    Der Body enthält die ganze Auswahl, nicht nur den neuen Teil: alle Klicks (``points``)
+    und alle Pinselstriche (``strokes``). Jeder Aufruf ersetzt das Freistellbild. Leere
+    Listen (beide): wieder die automatische Freistellung.
     Normales ``def``, damit FastAPI es im Threadpool ausführt (die KI rechnet einige Sekunden).
 
-    422 bei mehr als 20 Punkten, ungültigen Koordinaten oder wenn nach der Auswahl nichts
-    übrig bleibt (dann bleibt das Bild unverändert). 503 bei Modellfehler.
+    422 bei mehr als 20 Klicks, mehr als 30 Strichen oder mehr als 500 Punkten je Strich,
+    bei Koordinaten außerhalb von 0 bis 1 oder einer Pinselgröße außerhalb von 0 bis 0,2
+    (ohne Angabe bis 0 nicht erlaubt) und wenn nach der Auswahl nichts übrig bleibt
+    (dann bleibt das Bild unverändert). 503 bei Modellfehler.
     """
     points = [selection.SelectionPoint(x=point.x, y=point.y, keep=point.keep) for point in body.points]
+    strokes = [
+        selection.Stroke(points=tuple(tuple(p) for p in stroke.points), size=stroke.size, keep=stroke.keep)
+        for stroke in body.strokes
+    ]
     try:
-        outcome = service.apply_selection_for(db, user, image_id, points)
+        outcome = service.apply_selection_for(db, user, image_id, points, strokes)
     except service.ImageError as error:
         raise _http_error(error) from error
     return _background_response(outcome)

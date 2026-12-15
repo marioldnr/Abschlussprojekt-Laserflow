@@ -12,7 +12,7 @@ Kunden laden ein eigenes Bild hoch, das auf ein Produkt graviert werden soll. Da
 | Story | Titel | Status |
 |---|---|---|
 | US04 | Bild hochladen und prüfen | in Arbeit (Task 1 Upload, Task 2 Dateiprüfung, Task 3 Bildqualität und Task 4 Oberfläche umgesetzt) |
-| US05 | Hintergrund automatisch entfernen | in Arbeit (Modell, Freistellen, Umschalten, Vorschau und Auswahl per Klick umgesetzt; Qualität mit echten Fotos noch offen) |
+| US05 | Hintergrund automatisch entfernen | in Arbeit (Modell, Freistellen, Umschalten, Vorschau, Auswahl per Klick und Pinsel, Vorschau auf Holz umgesetzt; Qualität mit echten Fotos noch offen) |
 
 ## Ablauf
 
@@ -54,7 +54,7 @@ Faktor = um wie viel das Bild vergrößert werden müsste; die knappere Seite z�
 - **Meldungen:** Antwort 401 öffnet das Anmeldefenster und zeigt den Hinweis zur Anmeldung. Alle anderen Fehler zeigen den Text des Servers (`ApiError.message`). Ist der Server nicht erreichbar, erscheint der Hinweis oben auf der Seite.
 - **Zielgröße:** Unter der Ablagefläche steht die empfohlene Pixelgröße (z. B. 780 × 580 Pixel für 80 × 60 mm). Die Rechnung steht in `targetPixels()` und entspricht `quality.py`. Geprüft wird trotzdem nur im Backend.
 - **Reine Hilfsfunktionen** in `frontend/js/modules/upload.js` (Adressen, Auswahl der Produkte, Zielgröße, Dateiprüfung, Ereignis), getestet in `frontend/tests/upload.test.js`.
-- **Vorschau** in `frontend/js/modules/bild-vorschau.js`: Umschalter „Freigestellt“, „Original“, „Vergleich“ und „Auswählen“ (nur mit Freistellbild, siehe „Auswahl per Klick (SAM)“). Freigestellt zeigt das PNG auf einem Schachbrett. Im Vergleich ist das Original stark abgedunkelt, darüber liegt das Freigestellte, mit dem Hinweis „Abgedunkelt = wird nicht graviert.“. Der Vergleich ist nur eine Ansicht und speichert nichts. Ohne Freistellbild gibt es nur das Original, die Umschalter fehlen. Klickt der Kunde auf „Freigestellt“ oder „Original“, speichert die Seite die Wahl über `PUT /api/images/{id}/variant`. Scheitert das Speichern, springt die Vorschau auf die vorige Wahl zurück.
+- **Vorschau** in `frontend/js/modules/bild-vorschau.js`: Umschalter „Freigestellt“, „Original“, „Auf Holz“ und „Auswählen“ (nur mit Freistellbild, siehe „Auswahl per Klick (SAM)“ und „Pinsel“). Freigestellt zeigt das PNG auf einem Schachbrett. „Auf Holz“ ist eine grobe Vorschau auf der Holzplatte (siehe „Vorschau auf Holz“) und speichert nichts. Ohne Freistellbild gibt es Original und „Auf Holz“. Klickt der Kunde auf „Freigestellt“ oder „Original“, speichert die Seite die Wahl über `PUT /api/images/{id}/variant`. Scheitert das Speichern, springt die Vorschau auf die vorige Wahl zurück.
 
 **Bewusste Entscheidungen (Oberfläche):**
 - **Vorprüfung im Browser nur für schnelle Meldungen:** Typ und Größe prüft der Browser vorab, damit der Kunde sofort etwas sieht. Die Regeln sind dieselben wie im Backend, das prüft aber immer noch alles.
@@ -87,7 +87,7 @@ Der Hinweis zum Freistellen (`result-notice`) erzeugt `js/bild-hochladen.js` sel
 
 **Hinweis für die Gestaltung:** Der Container `bild-vorschau` darf verschoben oder gestaltet werden, aber die Vorschau erzeugt darin ihre eigenen Elemente (Bilder, Umschalter). Stile dafür stehen in `css/bild-vorschau.css`.
 
-Die Auswahl-Ansicht erzeugt `bild-vorschau.js` ebenfalls selbst. Die Klassen darin sind Teil der Logik und dürfen nur zusammen mit dem Skript geändert werden: `bild-vorschau-select` (klickbarer Bereich), `is-select-base` (Originalbild zum Antippen), `is-select-overlay` (Freigestelltes darüber), `bild-vorschau-marker` mit `is-keep` (grün) oder `is-remove` (rot), `bild-vorschau-controls` (Steuerleiste mit Behalten/Entfernen, Zurücksetzen) und `bild-vorschau-hint` (Hinweistext).
+Die Auswahl-Ansicht erzeugt `bild-vorschau.js` ebenfalls selbst. Die Klassen darin sind Teil der Logik und dürfen nur zusammen mit dem Skript geändert werden: `bild-vorschau-select` (klickbarer Bereich), `is-select-base` (Originalbild zum Antippen), `is-select-overlay` (Freigestelltes darüber), `bild-vorschau-marker` mit `is-keep` (grün) oder `is-remove` (rot), `bild-vorschau-controls` (Steuerleiste mit Werkzeug, Größe, Behalten/Entfernen, Rückgängig, Zurücksetzen), `bild-vorschau-hint` (Hinweistext) und `bild-vorschau-canvas` (Overlay für die Pinselstriche, mit `is-brush` am Auswahlbereich im Pinsel-Werkzeug). Die Holz-Ansicht nutzt `bild-vorschau-wood` (Holzplatte) und `bild-vorschau-note` (Hinweis darunter).
 
 Auf anderen Seiten gilt dasselbe Prinzip: Die Startseite füllt `home-products`, die Produktseite nutzt `add-to-cart` (führt bei Produkten mit eigenem Bild zur Upload-Seite), der Katalog `product-grid`. Die Adresse der Upload-Seite (`bild-hochladen.html?produkt=<id>`) baut `uploadPageUrl()` in `js/modules/upload.js`; Links von anderen Seiten sollten sie nutzen.
 
@@ -109,9 +109,10 @@ Auf anderen Seiten gilt dasselbe Prinzip: Die Startseite füllt `home-products`,
 | `frontend/bild-hochladen.html` | Seite „Dein Bild hochladen“ (Oberfläche, Task 4) |
 | `frontend/js/bild-hochladen.js` | Seitenlogik: Produkte, Anmeldung, Upload, Freistellen, Ergebnis, Ereignis |
 | `frontend/css/bild-hochladen.css` | Gestaltung der Seite (nur Variablen aus `design.css`) |
-| `frontend/js/modules/bild-vorschau.js` | Vorschau mit Umschaltern (Freigestellt, Original, Vergleich) |
-| `frontend/css/bild-vorschau.css` | Gestaltung der Vorschau und der Auswahl (nur Variablen aus `design.css`) |
-| `app/images/selection.py` | Auswahl per Klick (US05): SAM über rembg, Embedding-Cache im Speicher, Kombination mit u2net; kennt weder Datenbank noch Speicher |
+| `frontend/js/modules/bild-vorschau.js` | Vorschau mit Umschaltern (Freigestellt, Original, Auf Holz, Auswählen), Pinsel und Verlauf; reine Hilfsfunktionen für Tests |
+| `frontend/js/modules/holz-vorschau.js` | Vorschau „Auf Holz“ im Browser: Holzbild, Gravur-Farbe, Einpassen |
+| `frontend/css/bild-vorschau.css` | Gestaltung der Vorschau und der Auswahl (nur Variablen aus `design.css`, Brauntöne fest) |
+| `app/images/selection.py` | Auswahl per Klick (US05): SAM über rembg, Embedding-Cache im Speicher, Kombination mit u2net; Pinselstriche (`stroke_mask`, `apply_strokes`); kennt weder Datenbank noch Speicher |
 | `frontend/js/modules/upload.js` | Hilfsfunktionen ohne DOM: Adressen, Zielgröße, Dateiprüfung, Produktauswahl, Ereignis |
 | `frontend/tests/upload.test.js` | Tests für `upload.js` (`node --test`) |
 | `frontend/tests/bild-vorschau.test.js` | Tests für `bild-vorschau.js` (`node --test`) |
@@ -130,7 +131,7 @@ Alle nur für angemeldete Konten, sonst **401**.
 | POST | `/api/images/{id}/remove-background` | Hintergrund entfernen (US05) | 404 Bild fehlt oder fremd, 503 KI-Modell nicht verfügbar oder Fehler (Original bleibt gewählt) |
 | GET | `/api/images/{id}/background-removed` | freigestelltes Bild als PNG | 404 kein Freistellbild, fremdes Bild oder Datei fehlt im Speicher |
 | PUT | `/api/images/{id}/variant` | gewählte Variante speichern (`{"variant": "original" \| "background_removed"}`) | 404 Bild fehlt oder fremd, 409 kein Freistellbild, 422 unbekannte Variante |
-| PUT | `/api/images/{id}/selection` | Auswahl per Klick (US05): alle Punkte `{"points": [{"x": 0.2, "y": 0.5, "keep": true}]}`, Freistellen mit Auswahl | 404 Bild fehlt oder fremd, 422 mehr als 20 Punkte, Koordinate außerhalb 0 bis 1 oder nach der Auswahl nichts übrig, 503 KI-Modell nicht verfügbar (Original bleibt gewählt) |
+| PUT | `/api/images/{id}/selection` | Auswahl per Klick und Pinsel (US05): alle Klicks in `points`, alle Striche in `strokes`, Freistellen mit Auswahl (Beispiel unten) | 404 Bild fehlt oder fremd, 422 mehr als 20 Klicks, mehr als 30 Striche, mehr als 500 Punkte je Strich, Koordinate außerhalb 0 bis 1, Pinselgröße außerhalb 0 bis 0,2, nach der Auswahl nichts übrig; 503 KI-Modell nicht verfügbar (Original bleibt gewählt) |
 
 Antwort von GET `/api/images/{id}`:
 
@@ -148,7 +149,18 @@ Antwort von POST `/api/images/{id}/remove-background` (200): dasselbe wie GET, d
 
 Ohne eindeutiges Motiv: `motif_found: false`, `background_removed_url: null`, `chosen_variant: "original"` und `message` mit dem Hinweis „Wir konnten kein eindeutiges Motiv erkennen. Wir arbeiten mit deinem Originalbild weiter.“
 
-Antwort von PUT `/api/images/{id}/selection` (200): gleiches Format wie bei `remove-background`. Bei einer Auswahl ist `message` immer `null`. Eine leere Liste `points` bedeutet „Zurücksetzen“ und liefert die automatische Freistellung.
+Antwort von PUT `/api/images/{id}/selection` (200): gleiches Format wie bei `remove-background`. Bei einer Auswahl ist `message` immer `null`. Sind `points` und `strokes` beide leer, bedeutet das „Zurücksetzen“ und liefert die automatische Freistellung. Alte Anfragen nur mit `points` funktionieren weiter (`strokes` ist optional).
+
+Beispiel Anfrage (ein Klick und ein Pinselstrich zum Entfernen):
+
+```json
+{
+  "points": [{"x": 0.2, "y": 0.5, "keep": true}],
+  "strokes": [{"points": [[0.6, 0.2], [0.7, 0.25], [0.8, 0.3]], "size": 0.05, "keep": false}]
+}
+```
+
+`size` ist der Pinseldurchmesser relativ zur Bildbreite (Werkzeug-Größen S, M, L im Browser: 0,02, 0,05, 0,10). `keep` ist wie bei Klicks (Standard `true`).
 
 Fehler bei der Datei (422) haben dasselbe Format wie die Formularfehler im Konto-Modul:
 
@@ -174,6 +186,25 @@ Fehler bei der Datei (422) haben dasselbe Format wie die Formularfehler im Konto
 - **Entfernte Bereiche werden nicht graviert:** Die Freistellung ist durchsichtig, die Gravur folgt nur dem sichtbaren Motiv.
 - **Vorschau und Wahl:** Der Kunde kann jederzeit auf das Original umschalten. Das Original bleibt immer gespeichert.
 
+### Pinsel (Erweiterung von US05)
+
+- **Warum ein Pinsel:** Mario hat am 15.12. entschieden, dass der Kunde mit dem Pinsel markieren kann, statt mit Schieberegler oder Rahmen. Der Pinsel ist die genaueste Angabe des Kunden und hat das letzte Wort: Er wird nach u2net und SAM angewendet.
+- **Reihenfolge:** u2net (Maske, gemerkt) → SAM-Klicks (`selection.apply_selection`) → Pinselstriche (`selection.apply_strokes`) → Alpha-Bereinigung. Ein Pinselstrich kann also auch Stellen zurückholen, die u2net oder SAM weggeschnitten haben.
+- **Behalten:** Wo gemalt wurde, kommt die Farbe aus dem Originalbild und das Alpha wird 255. Die Farben kommen aus dem Original, weil u2net an weggeschnittenen Stellen keine verlässlichen Farben liefert.
+- **Entfernen:** Alpha 0. Überlappen sich Striche, gewinnt der spätere. So lässt sich zu viel Entferntes mit „Behalten“ zurückmalen.
+- **Form:** Eine Linie durch die Punkte des Strichs mit runden Enden (Kreis an jedem Punkt). Die Breite ist `size` mal Bildbreite, mindestens 1 Pixel (`selection.stroke_mask`).
+- **Ausdünnung im Browser:** Beim Loslassen werden Punkte entfernt, die weniger als 0,4 % der Bildbreite vom vorigen liegen. Der letzte Punkt bleibt immer (`thinStroke` in `bild-vorschau.js`).
+- **Verlauf:** „Rückgängig“ nimmt die letzte Aktion (Klick oder Strich) zurück und schickt die Auswahl neu. „Zurücksetzen“ löscht alles.
+- **Grenzen:** höchstens 30 Striche (`MAX_STROKES`, muss im Browser gleich sein), höchstens 500 Punkte je Strich (`MAX_STROKE_POINTS`). Die Auswahl gilt, solange sie nicht zurückgesetzt wird; nach dem Neuladen ist sie weg wie bei Klicks.
+- **Untere Grenze:** Gilt wie bei Klicks (0,2 %, `MIN_SELECTION_SHARE`). Nur Striche ohne Klicks sind möglich.
+
+### Vorschau auf Holz (Erweiterung von US05)
+
+- **Nur im Browser:** `renderWoodPreview` in `frontend/js/modules/holz-vorschau.js` legt das Motiv auf das Holzbild `img/vorschau/holz.webp` (1600 x 1120, Foto unserer echten Holzplatte, eigenes Foto des Teams; gerade geschnitten, Licht ausgeglichen, ins Querformat gedreht). Das Motiv hat 8 % Rand und wird mit „multiply“ über das Holz gelegt.
+- **Gravur-Farbe:** `burnPixels` macht jeden Pixel dunkelbraun (60, 35, 18). Die Deckkraft ist Motiv-Alpha × (1 − Helligkeit): Schwarz wird voll deckend, Weiß bleibt Holz. Der Grund: Der Laser brennt dunkle Stellen stärker.
+- **Keine Gravur-Aufbereitung:** Die echte Aufbereitung für den Laser (Produktionsdatei) ist US06 und ist hier nicht enthalten. Der Server rechnet nichts dafür.
+- **Welche Variante:** Die gewählte Variante (Freigestellt oder Original). Die Ansicht speichert nichts.
+
 ### Auswahl per Klick (SAM, Erweiterung von US05)
 
 - **Warum zwei Modelle:** u2net findet das vordere Hauptmotiv und trennt feine Kanten (Haare) gut, weiß aber nicht, welches Objekt der Kunde meint. SAM (Modell `sam`, vit_b, über rembg, ca. 360 MB Download nach `~/.u2net`) liefert zu einem Klick die Form genau dieses Objekts, an feinen Kanten aber nur grob.
@@ -185,8 +216,17 @@ Fehler bei der Datei (422) haben dasselbe Format wie die Formularfehler im Konto
 - **Zurücksetzen:** Eine leere Punktliste ergibt wieder die automatische Freistellung von oben.
 - **Untere Grenze:** Bleibt nach der Auswahl weniger als 0,2 % übrig (`MIN_SELECTION_SHARE` in `background.py`), antwortet der Endpunkt mit 422 „Mit dieser Auswahl bleibt nichts zum Gravieren übrig.“ und speichert nichts. Sie ist bewusst kleiner als die 2 % der Automatik, weil der Kunde auch kleine Dinge wählen darf (z. B. nur ein Gesicht). Die obere Grenze (98 %) gilt bei der Auswahl nicht, weil der Kunde bewusst gewählt hat.
 - **Zurückholen, was u2net entfernt hat:** Liegt die SAM-Form eines Behalten-Klicks zu weniger als 25 % im u2net-Motiv (`RECOVER_MAX_OVERLAP` in `selection.py`), hat u2net das Objekt als Hintergrund entfernt, z. B. eine Person neben einer Sehenswürdigkeit oder die Sehenswürdigkeit selbst. Dann wird die SAM-Form deckend übernommen. Ihre Kanten sind gröber als die von u2net, dafür kann der Kunde alles zurückholen.
-- **Die Auswahl wird nicht gespeichert:** Der Server kennt nur das Ergebnis (Freistellbild). Nach dem Neuladen sind die Punkte weg, das gespeicherte Freistellbild bleibt.
+- **Die Auswahl wird nicht gespeichert:** Der Server kennt nur das Ergebnis (Freistellbild). Nach dem Neuladen sind Klicks und Striche weg, das gespeicherte Freistellbild bleibt.
 - **Messwerte mit einem Testfoto** (mehrere Personen, auf 1600 Pixel verkleinert, CPU): automatische Freistellung 70,5 % deckend; ein Klick auf eine Person 21 % bzw. 9 %; zwei Klicks auf zwei Personen 30 %; „Entfernen“ an einer Stelle 61 %. Das sind Stichproben mit einem Testfoto, keine Prüfung mit echten Kundenfotos.
+
+### Tempo (US05, Erweiterung)
+
+- **Arbeitsgröße:** Freigestellt wird mit 1200 px an der längsten Seite (`DEFAULT_WORK_PX`). Große Gravurbereiche bekommen mehr: `work_px_for()` nimmt die größere Seite des Gravurbereichs in Pixeln (z. B. 1580 px bei 160 × 120 mm), höchstens `MAX_WORK_PX` = 2000 px. Den Wert ermittelt `_work_px()` im Service aus dem Produkt des Bildes. Gemessen laut Planung: PNG bei 2000 px 5,6 MB und 1,6 s Kodierung, bei 1200 px 1,8 MB und 0,7 s.
+- **Zwischenspeicher:** Vier Speicher, je LRU, jeweils nur für die letzten Bilder: das Original direkt nach dem Upload (`_original_cache`, 8 Bilder), das Freistellbild (`_cutout_cache`, `CUTOUT_CACHE_SIZE` = 8), die u2net-Maske (`background._mask_cache`, `MASK_CACHE_SIZE` = 8) und das SAM-Embedding (`selection._cache`, `MAX_CACHED` = 8). Die Maske hängt nur vom Bild ab, nicht von den Klicks: Ein Klick braucht deshalb nur den SAM-Decoder (ca. 0,1 s) statt u2net neu. Die automatische Freistellung rechnet u2net immer neu und merkt das Ergebnis danach für die Klicks.
+- **Schlüssel:** Speicherpfad des Originals plus Arbeitsgröße (`<pfad>@<work_px>`). Ein Embedding oder eine Maske passt nur zu genau der Größe, mit der sie berechnet wurde.
+- **Löschfrist:** `purge_expired_images` entfernt die Einträge eines gelöschten Bildes aus allen Zwischenspeichern (`background.forget`), danach liegt nichts mehr davon im Arbeitsspeicher.
+- **Vorwärmen:** Beim Upload startet einmal pro Serverprozess ein Hintergrund-Thread, der u2net und SAM lädt (`_start_warm_up`, `background.warm_up`). Der Upload wartet nicht darauf. Fehlt rembg, steht nur ein Hinweis im Terminal, der Upload läuft weiter.
+- **Stoppuhr im Terminal:** Pro Freistellung eine Zeile im Logger `uvicorn.error.laserflow` (erscheint ohne Änderung an `main.py`). Format: `Freistellen 1200x800 px: vorbereiten 0.02 s, u2net 1.30 s, Auswahl 0.00 s, PNG 0.70 s (1.8 MB), gesamt 2.02 s`. Bei einer Maske aus dem Speicher steht `u2net 0.00 s (gemerkt)`. Die Zahlen oben zeigen nur das Format, sie sind keine Messung. `seconds` im Ergebnis umfasst Vorbereiten bis PNG-Kodierung.
 
 ### Ereignis `laserflow:image-ready` (für den Warenkorb, US07)
 
@@ -225,11 +265,12 @@ Name der Konstante: `IMAGE_READY_EVENT` in `js/modules/upload.js`. Die Felder ba
 - **Bild als Body statt Formular (multipart):** wie beim Profilbild (`PUT /api/account/avatar`). FastAPI braucht dafür kein Zusatzpaket (`python-multipart`).
 - **Typ an den ersten Bytes erkennen („Magic Bytes“):** Dateiendung und `Content-Type` schickt der Browser mit, beides lässt sich fälschen.
 - **Nur JPEG und PNG:** so steht es im Akzeptanzkriterium von US04. WebP ist beim Profilbild erlaubt, hier nicht.
+- **Freistellbilder als PNG statt WebP (US05):** PNG ist verlustfrei, die Kanten bleiben scharf. Bei einer Gravur wären Kompressionsartefakte an den Kanten sichtbar. WebP wäre kleiner, ist für die Gravur aber nicht geprüft.
 - **Genau 5 MB sind erlaubt**, ab 5 MB + 1 Byte wird abgelehnt (`MAX_BYTES` in `service.py`). Die Grenze steht im Modul, nicht in `config.py`, damit für Task 1 und 2 keine gemeinsame Datei geändert werden musste.
 - **Fremde Bilder geben 404 statt 403:** So erfährt niemand, ob es ein Bild mit dieser Nummer gibt.
 - **Speicher-Schlüssel wird nicht ausgegeben:** Das Frontend bekommt nur `original_url`. So läuft jeder Abruf durch die Rechteprüfung.
 - **Ausgeblendete Produkte gelten als nicht vorhanden** (404), passend zu `Product.is_hidden`.
-- **Auswahl als ganze Liste:** Jeder Aufruf schickt alle Punkte. So bleibt der Server ohne gespeicherte Punkte, und eine Auswahl lässt sich durch Entfernen eines Punktes oder Zurücksetzen zurücknehmen.
+- **Auswahl als ganze Liste:** Jeder Aufruf schickt alle Klicks und alle Striche. So bleibt der Server ohne gespeicherte Auswahl, und eine Auswahl lässt sich durch „Rückgängig“ oder „Zurücksetzen“ zurücknehmen.
 - **Grenzwerte der Qualitätsprüfung** (mit Mario am 24.11.2026, aus dem KI-Plan vom 17.11.): 10 Pixel pro mm, 1 mm Rand, höchstens Faktor 4. Kontrast 25 statt der geplanten 30, weil gute Fotos im Test bei 31–32 lagen. Schärfe 30 statt 100, gemessen bei Zielgröße.
 - **Schärfe bei Zielgröße messen:** Die Laplace-Varianz hängt stark von der Bildgröße ab (dasselbe scharfe Foto: 1132 bei 512 px, 10 bei 2048 px). Ohne Skalieren würde fast jedes Handyfoto als unscharf gewarnt. Nicht „vereinfachen“, ohne die Grenzwerte neu zu prüfen.
 - **`needs_upscale` wird nicht gespeichert:** keine eigene Spalte, also keine Migration. US06 rechnet den Faktor aus Bild und Produkt selbst neu aus.
@@ -259,9 +300,11 @@ Name der Konstante: `IMAGE_READY_EVENT` in `js/modules/upload.js`. Die Felder ba
 - **Erstes Freistellen dauert länger:** Das Modell (ca. 176 MB) lädt beim ersten Mal herunter. Die Rechenzeit wächst mit der Bildgröße. Das Akzeptanzkriterium „höchstens 10 s“ ist mit echten Bildern noch nicht nachgewiesen.
 - **Zwei gleichzeitige erste Freistellungen** warten auf das Laden des Modells (eine Sperre verhindert das doppelte Laden des Modells).
 - **Auswahl nur per Maus oder Finger:** Die Auswahl-Fläche reagiert auf Mausklicks und Fingertipps. Eine Bedienung nur mit der Tastatur ist noch nicht möglich. Die Umschalter selbst sind Buttons.
-- **Cache nur im Arbeitsspeicher jedes Serverprozesses:** Bei mehreren Prozessen hat jeder einen eigenen Cache, nach einem Neustart ist er leer.
-- **Große Handyfotos werden verkleinert:** Freigestellt wird mit höchstens `MAX_WORK_PX` = 2000 px an der längsten Seite (`app/images/background.py`); das Original bleibt unverändert gespeichert. Die Gravur braucht nur (Gravurbereich − 2 mm) × 10 px/mm. Grund: Ein Freistellbild in voller Handy-Auflösung war rund 8 MB groß und musste bei jedem Klick über das Netz zu Neon und zurück in den Browser, das dauerte über den Hotspot 30–60 s. Dazu merkt sich der Service die zuletzt gelesenen Originale (`ORIGINAL_CACHE_SIZE` = 8), und der Browser darf das Original eine Stunde behalten (`Cache-Control`). Gemessen im Sandkasten (CPU, Foto 3664 × 2062): erster Klick auf ein neues Bild etwa 8,5 s (Embedding), jeder weitere etwa 1 s plus Übertragung von rund 2,8 MB. Die SAM-Maske wird in Encoder-Größe berechnet und erst dann mit Pillow vergrößert, weil `transform_masks` aus rembg dafür mehrere GB Speicher brauchte.
-- **Teilweise entfernte Objekte:** Hat u2net ein Objekt nur zum Teil entfernt (mehr als 25 % der SAM-Form sind noch im Motiv), gilt weiter die u2net-Kante. Der fehlende Teil kommt dann nicht zurück, hier hilft später der Pinsel.
+- **Zwischenspeicher nur im Arbeitsspeicher jedes Serverprozesses:** Bei mehreren Prozessen hat jeder einen eigenen Cache, nach einem Neustart ist er leer und das Original wird einmal aus Neon geladen. Das Freistellergebnis wird weiterhin bei jedem Klick nach Neon geschrieben. Speichern erst beim Warenkorb wäre schneller, ändert aber den Ablauf mit US07 und ist offen.
+- **Große Handyfotos werden verkleinert:** Freigestellt wird mit 1200 px an der längsten Seite, bei großen Gravurbereichen bis höchstens `MAX_WORK_PX` = 2000 px (`app/images/background.py`); das Original bleibt unverändert gespeichert. Die Gravur braucht nur (Gravurbereich − 2 mm) × 10 px/mm. Grund: Ein Freistellbild in voller Handy-Auflösung war rund 8 MB groß und musste bei jedem Klick über das Netz zu Neon und zurück in den Browser, das dauerte über den Hotspot 30–60 s. Dazu merkt sich der Service die zuletzt gelesenen Originale (`ORIGINAL_CACHE_SIZE` = 8), und der Browser darf das Original eine Stunde behalten (`Cache-Control`). Gemessen im Sandkasten (CPU, Foto 3664 × 2062): erster Klick auf ein neues Bild etwa 8,5 s (Embedding), jeder weitere etwa 1 s plus Übertragung von rund 2,8 MB. Die SAM-Maske wird in Encoder-Größe berechnet und erst dann mit Pillow vergrößert, weil `transform_masks` aus rembg dafür mehrere GB Speicher brauchte.
+- **Teilweise entfernte Objekte:** Hat u2net ein Objekt nur zum Teil entfernt (mehr als 25 % der SAM-Form sind noch im Motiv), gilt weiter die u2net-Kante. Der fehlende Teil kommt dann nicht zurück, außer der Kunde malt ihn mit dem Pinsel an.
+- **Pinsel-Kanten sind hart:** Striche haben keine weichen Übergänge. Eine weiche Kante ist nicht umgesetzt.
+- **Holz-Vorschau ist eine Annäherung:** Das Holz ist ein Foto unserer echten Platte, die Brennfarbe ist aber geschätzt. Die Helligkeit folgt einer Faustregel (`burnPixels`), keine Messung der Brenntiefe.
 - **Erster Klick mit Modell-Download:** SAM lädt beim allerersten Klick nach (ca. 360 MB, einmalig).
 - **Qualität ungeprüft mit echten Fotos:** Im Testfoto fehlte bei einem Klick auf eine Frau ein Teil des Haars oben. Die Form ist brauchbar, aber nicht perfekt, und sie ist von Hand zu prüfen.
 - **Bilder liegen lokal:** Freistellbilder liegen wie Originale in `uploads/` bzw. im Bildspeicher, siehe „Offen“ in `CLAUDE.md`.
@@ -277,5 +320,6 @@ Name der Konstante: `IMAGE_READY_EVENT` in `js/modules/upload.js`. Die Felder ba
 - **Größengrenze ändern:** `MAX_BYTES` in `app/images/service.py` ändern. Die Meldung `MSG_SIZE` und die Router-Vorabprüfung passen sich automatisch an.
 - **Grenzwert ändern:** Konstante oben in `app/images/quality.py` (`PIXELS_PER_MM`, `MARGIN_MM`, `MAX_UPSCALE_FACTOR`, `MIN_CONTRAST`, `MIN_SHARPNESS`), dann `tests/test_images_quality.py` laufen lassen. Die Meldungen passen sich an.
 - **Freistellen anpassen:** `ALPHA_CUTOFF`, `MIN_MOTIF_SHARE`, `MAX_MOTIF_SHARE` oben in `app/images/background.py`, dann `tests/test_images_background.py` laufen lassen. Das Modell wechseln: `MODEL_NAME` (rembg kennt weitere Modelle).
-- **Auswahl anpassen:** `SELECTION_GROW_PX`, `MAX_POINTS` (muss in `bild-vorschau.js` als `MAX_POINTS` gleich sein), `MAX_CACHED` und `SAM_MODEL` oben in `app/images/selection.py`, dann `tests/test_images_selection.py` laufen lassen.
+- **Auswahl anpassen:** `SELECTION_GROW_PX`, `MAX_POINTS` (muss in `bild-vorschau.js` als `MAX_POINTS` gleich sein), `MAX_STROKES` und `MAX_STROKE_POINTS` (ebenso in `bild-vorschau.js`), `MAX_CACHED` und `SAM_MODEL` oben in `app/images/selection.py`, dann `tests/test_images_selection.py` laufen lassen.
+- **Tempo anpassen:** `DEFAULT_WORK_PX` und `MAX_WORK_PX` oben in `app/images/background.py`, Zwischenspeicher-Größen (`MASK_CACHE_SIZE`, `CUTOUT_CACHE_SIZE`, `ORIGINAL_CACHE_SIZE`) in `background.py` bzw. `service.py`. Tests: `tests/test_images_background.py` und `tests/test_images_service.py` laufen lassen.
 - **Neue Warnung hinzufügen:** Messfunktion in `quality.py`, in `check_quality()` aufrufen und Text in `warnings` anhängen. Sie landet automatisch in `quality_warning` und in der API-Antwort.

@@ -28,7 +28,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 # --------------------------------------------------------------------------- Grenzwerte
 
@@ -45,6 +45,10 @@ SELECTION_GROW_PX = 8
 RECOVER_MAX_OVERLAP = 0.25
 # Höchstzahl der Klicks je Auswahl (Schutz vor sehr langen Anfragen)
 MAX_POINTS = 20
+# Höchstzahl der Pinselstriche und Punkte je Strich (Schutz vor sehr langen Anfragen). Die
+# Punkte eines Strichs kommen im Browser bereits ausgedünnt an (siehe bild-vorschau.js).
+MAX_STROKES = 30
+MAX_STROKE_POINTS = 500
 # Wie viele Bilder das Embedding im Arbeitsspeicher behalten (je etwa 4 MB)
 MAX_CACHED = 8
 
@@ -78,6 +82,21 @@ class SelectionPoint:
 
     x: float
     y: float
+    keep: bool = True
+
+
+@dataclass(frozen=True)
+class Stroke:
+    """Ein Pinselstrich des Kunden (Werkzeug "Pinsel", siehe ``stroke_mask`` und ``apply_strokes``).
+
+    Attributes:
+        points: Mittellinie des Strichs als (x, y)-Paare, relativ zur Bildbreite bzw. -höhe (0 bis 1).
+        size: Durchmesser des Pinsels relativ zur Bildbreite (größer als 0, höchstens 0.2).
+        keep: True = behalten, False = entfernen.
+    """
+
+    points: tuple[tuple[float, float], ...]
+    size: float
     keep: bool = True
 
 
@@ -290,4 +309,79 @@ def apply_selection(base: Image.Image, keep, remove) -> Image.Image:
             alpha[part] = 255
     if remove is not None:
         alpha[np.asarray(remove, dtype=bool)] = 0
+    return Image.fromarray(pixels, mode="RGBA")
+
+
+# --------------------------------------------------------------------------- Pinsel (US05, Erweiterung)
+#
+# Warum ein Pinsel zusätzlich zum Klick: Der Kunde weiß am besten, was graviert werden soll.
+# Mit dem Pinsel malt er es direkt an, statt es Stück für Stück anzutippen. Die Striche haben
+# deshalb das letzte Wort: Sie werden nach u2net und SAM angewendet (siehe background._cut_out).
+
+
+def stroke_mask(size: tuple[int, int], strokes: list[Stroke], keep: bool) -> np.ndarray | None:
+    """Zeichnet alle Striche eines Modus auf eine Maske.
+
+    Jeder Strich ist eine Linie durch seine Punkte mit runden Enden (an jedem Punkt ein Kreis
+    mit dem halben Pinseldurchmesser). Die Breite in Pixeln ist ``size * Bildbreite``, mindestens 1 px.
+
+    Args:
+        size: (Breite, Höhe) des Bildes in Pixeln (wie bei Pillow).
+        strokes: alle Striche der Auswahl; nur die mit passendem ``keep`` werden gezeichnet.
+        keep: True = Behalten-Striche, False = Entfernen-Striche.
+
+    Returns:
+        Bool-Array (Höhe x Breite), True = vom Pinsel berührt. None, wenn es keinen Strich
+        dieses Modus gibt (dann gibt es nichts zu tun).
+    """
+    selected = [stroke for stroke in strokes if stroke.keep == keep]
+    if not selected:
+        return None
+    width, height = size
+    mask = Image.new("L", (width, height), 0)
+    draw = ImageDraw.Draw(mask)
+    for stroke in selected:
+        pen = max(1, round(stroke.size * width))
+        radius = pen / 2
+        pixels = [(x * width, y * height) for x, y in stroke.points]
+        if len(pixels) > 1:
+            draw.line(pixels, fill=255, width=pen, joint="curve")
+        # Kreis an jedem Punkt: runde Enden und keine Lücken bei schnellen Bewegungen
+        for x, y in pixels:
+            draw.ellipse([x - radius, y - radius, x + radius, y + radius], fill=255)
+    return np.array(mask) >= 128
+
+
+def apply_strokes(base: Image.Image, original: Image.Image, strokes: list[Stroke]) -> Image.Image:
+    """Wendet die Pinselstriche auf ein Freistellbild an.
+
+    Regeln:
+        - Wo "Behalten" gemalt wurde: Farbe aus dem Originalbild, Alpha 255 (voll deckend).
+          Die Farben kommen aus dem Original, weil u2net an weggeschnittenen Stellen keine
+          verlässlichen Farben liefert (das Modell hat dort nur Hintergrund gesehen).
+        - Wo "Entfernen" gemalt wurde: Alpha 0.
+        - Die Striche werden in ihrer Reihenfolge angewendet: Der spätere Strich gewinnt.
+          Warum: So kann der Kunde eine zu viel entfernte Stelle mit "Behalten" wieder
+          zurückmalen und umgekehrt, wie beim Radieren und Nachmalen auf Papier.
+
+    Args:
+        base: Ergebnis vor dem Bereinigen des Alpha-Kanals (wird nicht verändert).
+        original: Originalbild in derselben Größe wie ``base`` (wird nur gelesen).
+        strokes: Pinselstriche der Auswahl.
+
+    Returns:
+        Neues RGBA-Bild. Ohne Striche eine Kopie von ``base``.
+    """
+    pixels = np.array(base.convert("RGBA"))
+    height, width = pixels.shape[:2]
+    colors = None
+    for stroke in strokes:  # in Reihenfolge: der spätere Strich gewinnt
+        mask = stroke_mask((width, height), [stroke], keep=stroke.keep)
+        if stroke.keep:
+            if colors is None:
+                colors = np.array(original.convert("RGB"))
+            pixels[mask, :3] = colors[mask]
+            pixels[mask, 3] = 255
+        else:
+            pixels[mask, 3] = 0
     return Image.fromarray(pixels, mode="RGBA")

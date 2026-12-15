@@ -2,9 +2,9 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
-from app.images.selection import MAX_POINTS
+from app.images.selection import MAX_POINTS, MAX_STROKE_POINTS, MAX_STROKES
 
 
 class ImageResponse(BaseModel):
@@ -85,11 +85,35 @@ class SelectionPointIn(BaseModel):
     keep: bool = True
 
 
-class SelectionRequest(BaseModel):
-    """Alle Klicks der Auswahl (US05, Erweiterung). Die Liste ist die ganze Auswahl, nicht ein Zusatz.
+class StrokeIn(BaseModel):
+    """Ein Pinselstrich des Kunden (US05, Erweiterung): Mittellinie, Pinseldicke und Modus.
 
-    Eine leere Liste bedeutet "Zurücksetzen": wieder die automatische Freistellung.
-    Höchstens MAX_POINTS Punkte.
+    ``points`` sind (x, y)-Paare relativ zum Bild (0 bis 1, Ursprung oben links), höchstens
+    MAX_STROKE_POINTS. ``size`` ist der Pinseldurchmesser relativ zur Bildbreite (mehr als 0,
+    höchstens 0,2). ``keep`` True = behalten (Standard), False = entfernen.
     """
 
-    points: list[SelectionPointIn] = Field(max_length=MAX_POINTS)
+    points: list[tuple[float, float]] = Field(min_length=1, max_length=MAX_STROKE_POINTS)
+    size: float = Field(gt=0, le=0.2)
+    keep: bool = True
+
+    @field_validator("points")
+    @classmethod
+    def _points_inside_image(cls, points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        """Jede Koordinate muss im Bild liegen (0 bis 1). Sonst gibt es 422 mit Feldfehler."""
+        for x, y in points:
+            if not (0 <= x <= 1 and 0 <= y <= 1):
+                raise ValueError("Pinsel-Koordinaten müssen zwischen 0 und 1 liegen.")
+        return points
+
+
+class SelectionRequest(BaseModel):
+    """Alle Eingaben der Auswahl (US05, Erweiterung): Klicks und Pinselstriche, jeweils die ganze Liste.
+
+    Die Listen ersetzen den bisherigen Stand, sie sind kein Zusatz. Höchstens MAX_POINTS Klicks
+    und MAX_STROKES Striche.
+    Leere ``points`` und leere ``strokes`` bedeuten "Zurücksetzen": wieder die automatische Freistellung.
+    """
+
+    points: list[SelectionPointIn] = Field(default_factory=list, max_length=MAX_POINTS)
+    strokes: list[StrokeIn] = Field(default_factory=list, max_length=MAX_STROKES)
