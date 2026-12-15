@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.accounts.models import User
 from app.catalog.models import Product
+from app.catalog.schemas import image_url
 from app.orders import invoice_service, order_service
 from app.orders.models import Order
 from app.orders.schemas import OrderItemResponse, OrderResponse
@@ -47,7 +48,7 @@ def _to_response(db: Session, order: Order) -> OrderResponse:
         if item.customer_image_id is not None:
             image = f"/api/images/{item.customer_image_id}/original"
         else:
-            image = product.images[0].file_path if product.images else None
+            image = image_url(product.images[0]) if product.images else None  # US14
         items.append(
             OrderItemResponse(
                 product_id=product.id,

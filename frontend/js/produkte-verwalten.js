@@ -10,6 +10,8 @@
  * 3. Ausblenden: Rückfrage, dann PUT /api/products/<id>/hidden. Ausblenden ist kein Löschen,
  *    nur ein Flag. Wieder einblenden ist jederzeit möglich.
  * 4. Die Antwort des Backends ersetzt den Eintrag in der Liste, danach wird die Liste neu gezeichnet.
+ * 5. Neues Produkt / Bearbeiten: Fenster aus modules/product-dialog.js (POST bzw. PUT /api/products,
+ *    mit Bildern, CAD-Vorlage bzw. Laserprogramm). Danach steht das Produkt sofort in der Liste.
  *
  * Wer Mitarbeiter ist, prüft das Backend bei jeder Anfrage. Das Verstecken der Seite hier ist
  * nur Komfort, kein Schutz.
@@ -19,6 +21,7 @@ import { requestJson } from "./modules/api-client.js";
 import { loginUrlFor } from "./modules/navigation.js";
 import { FALLBACK_IMAGE, formatPrice } from "./modules/products.js";
 import { filterManagedProducts, productStatusLabels, productTypeLabel } from "./modules/product-admin.js";
+import { openProductDialog } from "./modules/product-dialog.js";
 
 /** Pfade der Schnittstelle (ab /api, siehe api-client.js). */
 const PRODUCTS_PATH = "/products";
@@ -45,6 +48,7 @@ const emptyHint = document.getElementById("manage-empty");
 const items = document.getElementById("manage-items");
 
 searchInput.addEventListener("input", renderList);
+document.getElementById("manage-new").addEventListener("click", () => openProductDialog({ onSaved }));
 for (const button of filterButtons) {
   button.addEventListener("click", () => {
     activeFilter = button.dataset.filter;
@@ -154,6 +158,9 @@ function renderItem(product) {
   const actions = document.createElement("div");
   actions.className = "manage-actions";
 
+  const editButton = createButton("Bearbeiten", busy);
+  editButton.addEventListener("click", () => openProductDialog({ product, onSaved }));
+
   const soldOutButton = createButton(product.is_sold_out ? "Wieder verfügbar" : "Als ausverkauft markieren", busy);
   soldOutButton.addEventListener("click", () =>
     updateProduct(product, `${PRODUCTS_PATH}/${product.id}/sold-out`, { is_sold_out: !product.is_sold_out }, (updated) =>
@@ -164,9 +171,20 @@ function renderItem(product) {
   const hiddenButton = createButton(product.is_hidden ? "Wieder einblenden" : "Ausblenden", busy);
   hiddenButton.addEventListener("click", () => onToggleHidden(product));
 
-  actions.append(soldOutButton, hiddenButton);
+  actions.append(editButton, soldOutButton, hiddenButton);
   item.append(image, text, actions);
   return item;
+}
+
+/**
+ * Nach dem Speichern im Fenster: Produkt in die Liste übernehmen und Meldung zeigen.
+ * @param {object} saved Antwort des Backends (enthält alle Felder der Liste)
+ * @param {boolean} isNew true = neu angelegt
+ */
+function onSaved(saved, isNew) {
+  products = isNew ? [...products, saved] : products.map((entry) => (entry.id === saved.id ? saved : entry));
+  showMessage(isNew ? `„${saved.name}“ ist angelegt und im Katalog sichtbar.` : `„${saved.name}“ ist gespeichert.`, "success");
+  renderList();
 }
 
 /**

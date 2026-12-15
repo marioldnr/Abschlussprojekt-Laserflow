@@ -54,8 +54,20 @@ class ProductResponse(BaseModel):
             engraving_width_mm=product.engraving_width_mm,
             engraving_height_mm=product.engraving_height_mm,
             is_sold_out=product.is_sold_out,
-            images=[image.file_path for image in product.images],
+            images=[image_url(image) for image in product.images],
         )
+
+
+def image_url(image) -> str:
+    """Adresse eines Produktbilds für <img src>.
+
+    Bilder der Demodaten liegen im Frontend (``img/produkte/...``) und bleiben so. Bilder, die
+    über "Produkte verwalten" hochgeladen wurden (US14), liegen im Bildspeicher unter
+    ``products/...`` und kommen über GET /api/products/images/<id>.
+    """
+    if image.file_path.startswith("products/"):
+        return f"/api/products/images/{image.id}"
+    return image.file_path
 
 
 def short_description_of(description: str | None) -> str:
