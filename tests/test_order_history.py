@@ -120,7 +120,8 @@ def test_customer_image_is_shown(db, user, product):
 @pytest.mark.parametrize(
     ("status", "label", "step"),
     [("ordered", "eingegangen", 1), ("paid", "eingegangen", 1), ("in_production", "in Bearbeitung", 2),
-     ("shipped", "versendet", 3), ("cancelled", "storniert", 0), ("unbekannt", "eingegangen", 1)],
+     ("finished", "Fertig", 3), ("shipped", "versendet", 4), ("cancelled", "storniert", 0),
+     ("unbekannt", "eingegangen", 1)],
 )
 def test_status_display(status, label, step):
     assert history_service.status_display(status) == (label, step)

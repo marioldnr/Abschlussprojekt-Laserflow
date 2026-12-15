@@ -74,6 +74,26 @@ export function productionState(production) {
 /** Status-Klasse für das Schild einer Bestellung. */
 export function orderStatusClass(status) {
   return {
-    ordered: "is-new", paid: "is-paid", in_production: "is-production", shipped: "is-shipped", cancelled: "is-cancelled",
+    ordered: "is-new", paid: "is-new", in_production: "is-production", finished: "is-finished", shipped: "is-shipped",
+    cancelled: "is-cancelled",
   }[status] ?? "";
+}
+
+/** Höchstlänge des Stornogrunds (wie status_service.MAX_REASON_LENGTH). */
+export const MAX_REASON_LENGTH = 500;
+
+/**
+ * Status einer Bestellung ändern (US12): PUT /employee/orders/{id}/status.
+ * @param {string} [reason] Grund beim Stornieren (optional), steht in der E-Mail an den Kunden
+ * @returns {Promise<{order: object, mail: "sent"|"not_sent"|"none", message: string}>}
+ */
+export function changeStatus(orderId, status, reason, { request = requestJson } = {}) {
+  const body = reason && reason.trim() ? { status, reason: reason.trim() } : { status };
+  return request(`/employee/orders/${encodeURIComponent(orderId)}/status`, { method: "PUT", body });
+}
+
+/** Knopftext für einen Status, z. B. "In Bearbeitung · E-Mail an Kunden". */
+export function statusButtonText(option) {
+  const label = option.label.charAt(0).toUpperCase() + option.label.slice(1);
+  return option.sends_mail ? `${label} · E-Mail an Kunden` : label;
 }

@@ -15,7 +15,7 @@ Datenschutz bei gelöschten Konten (Entscheidung Sita, 15.12.2026):
     (Beleg, Aufbewahrungspflicht) und wird gebraucht, solange die Bestellung noch versendet
     werden muss. Ist sie versendet oder storniert, wird die Adresse nicht mehr angezeigt.
 
-Filter (``status``): "open" (Standard: eingegangen, bezahlt, in Produktion), "shipped",
+Filter (``status``): "open" (Standard: eingegangen, in Bearbeitung, Fertig), "shipped",
 "cancelled", "" oder "all" (alle).
 """
 
@@ -27,12 +27,12 @@ from app.accounts import customer_service
 from app.accounts.models import User
 from app.catalog.models import Product
 from app.images.models import CustomerImage
-from app.orders import order_service
+from app.orders import order_service, status_service
 from app.orders.models import Order, OrderItem
 from app.production.models import ProductionFile, ProductionJob
 
 FILTER_OPEN = "open"
-OPEN_STATUSES = ("ordered", "paid", "in_production")
+OPEN_STATUSES = ("ordered", "paid", "in_production", "finished")
 FILTERS = {
     FILTER_OPEN: OPEN_STATUSES,
     "shipped": ("shipped",),
@@ -121,6 +121,15 @@ def _order(order: Order, products: dict[int, Product], deleted: bool, job: Produ
         "billing_same_as_shipping": shipping == billing,
         "address_hidden": hide_address,
         "production": _production(job, order.id),
+        # US12: Status, die der Mitarbeiter von hier aus setzen darf (inkl. "cancelled" = stornieren)
+        "next_statuses": [
+            {
+                "value": value,
+                "label": order_service.STATUS_LABELS[value],
+                "sends_mail": value in status_service.MAIL_STATUSES,
+            }
+            for value in status_service.next_statuses(order.status)
+        ],
     }
 
 
@@ -172,6 +181,20 @@ def list_orders(db: Session, status: str = FILTER_OPEN) -> dict:
         group["orders"].append(_order(order, products, deleted, jobs.get(order.id)))
         group["order_count"] += 1
     return {"groups": list(groups.values()), "counts": counts}
+
+
+def order_view(db: Session, order: Order) -> dict:
+    """Eine einzelne Bestellung wie in list_orders (z. B. nach einer Statusänderung, US12)."""
+    user = db.get(User, order.user_id)
+    deleted = user is None or customer_service.status_of(user) == customer_service.STATUS_DELETED
+    product_ids = {item.product_id for item in order.items}
+    products = (
+        {p.id: p for p in db.scalars(select(Product).where(Product.id.in_(product_ids)))} if product_ids else {}
+    )
+    job = db.scalar(
+        select(ProductionJob).options(selectinload(ProductionJob.files)).where(ProductionJob.order_id == order.id)
+    )
+    return _order(order, products, deleted, job)
 
 
 def _get_order(db: Session, order_id: int) -> Order:

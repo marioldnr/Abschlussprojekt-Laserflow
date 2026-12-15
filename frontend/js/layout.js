@@ -83,11 +83,11 @@ function renderUserMenu(user) {
     return;
   }
 
-  // Bestellübersicht, Produkte verwalten und Kunden: Mitarbeiter und Admins (US11, US14, USxx). Mitarbeiter verwalten: nur Admins (US15).
+  // Alle Bestellungen, Produkte verwalten und Kunden: Mitarbeiter und Admins (US11, US13, US14). Mitarbeiter verwalten: nur Admins (US15).
   // Nur Komfort, der Schutz liegt im Backend.
   const productLink =
     user.role === "employee" || user.role === "admin"
-      ? '<a href="bestelluebersicht.html" role="menuitem">Bestellübersicht</a><a href="produkte-verwalten.html" role="menuitem">Produkte verwalten</a><a href="kunden.html" role="menuitem">Kunden anzeigen</a>'
+      ? '<a href="bestelluebersicht.html" role="menuitem">Alle Bestellungen</a><a href="produkte-verwalten.html" role="menuitem">Produkte verwalten</a><a href="kunden.html" role="menuitem">Kunden anzeigen</a>'
       : "";
   const adminLinks =
     user.role === "admin" ? '<a href="mitarbeiter.html" role="menuitem">Mitarbeiter verwalten</a>' : "";

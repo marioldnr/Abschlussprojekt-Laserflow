@@ -45,7 +45,8 @@ class Order(Base):
           wurde (``invoice_created_at``). Beide sind leer, solange es keine Rechnung gibt.
 
     Erlaubte Werte (als Text gespeichert, Prüfung im Service):
-        status:         "ordered", "paid", "in_production", "shipped", "cancelled"
+        status:         "ordered", "paid", "in_production", "finished", "shipped", "cancelled"
+                        ("finished" = Fertig, seit US12; Statuswechsel: orders/status_service.py)
         payment_method: noch offen
     """
 

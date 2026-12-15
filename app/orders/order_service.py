@@ -43,7 +43,8 @@ STATUS_ORDERED = "ordered"
 STATUS_LABELS = {
     "ordered": "eingegangen",
     "paid": "bezahlt",
-    "in_production": "in Produktion",
+    "in_production": "in Bearbeitung",
+    "finished": "Fertig",  # US12
     "shipped": "versendet",
     "cancelled": "storniert",
 }

@@ -25,18 +25,20 @@ test("formatDate: leer oder kaputt → leerer Text", () => {
   assert.equal(formatDate("kein Datum"), "");
 });
 
-test("stepStates: drei Schritte laut US09", () => {
-  assert.deepEqual(STATUS_STEPS, ["eingegangen", "in Bearbeitung", "versendet"]);
-  assert.deepEqual(stepStates(1), ["current", "todo", "todo"]);
-  assert.deepEqual(stepStates(2), ["done", "current", "todo"]);
-  assert.deepEqual(stepStates(3), ["done", "done", "done"]);
-  assert.deepEqual(stepStates(0), ["todo", "todo", "todo"]);
+test("stepStates: vier Schritte (US09, seit US12 mit „Fertig“)", () => {
+  assert.deepEqual(STATUS_STEPS, ["eingegangen", "in Bearbeitung", "Fertig", "versendet"]);
+  assert.deepEqual(stepStates(1), ["current", "todo", "todo", "todo"]);
+  assert.deepEqual(stepStates(2), ["done", "current", "todo", "todo"]);
+  assert.deepEqual(stepStates(3), ["done", "done", "current", "todo"]);
+  assert.deepEqual(stepStates(4), ["done", "done", "done", "done"]);
+  assert.deepEqual(stepStates(0), ["todo", "todo", "todo", "todo"]);
 });
 
 test("deliveryText: passend zum Status", () => {
   assert.equal(deliveryText({ status_step: 1, expected_delivery: "2026-12-08" }), "Voraussichtliche Lieferung: 8. Dezember 2026");
   assert.equal(deliveryText({ status_step: 2, expected_delivery: null }), "Das Lieferdatum steht noch nicht fest.");
-  assert.equal(deliveryText({ status_step: 3, expected_delivery: "2026-12-08" }), "Deine Bestellung ist unterwegs.");
+  assert.equal(deliveryText({ status_step: 3, expected_delivery: "2026-12-08" }), "Voraussichtliche Lieferung: 8. Dezember 2026");
+  assert.equal(deliveryText({ status_step: 4, expected_delivery: "2026-12-08" }), "Deine Bestellung ist unterwegs.");
   assert.equal(deliveryText({ status_step: 0, expected_delivery: "2026-12-08" }), "Diese Bestellung wurde storniert.");
 });
 
