@@ -1,4 +1,4 @@
-"""Antworten der Kundenliste für Mitarbeiter (USxx).
+"""Antworten der Kundenliste für Mitarbeiter (US13).
 
 Bei gelöschten Konten sind alle persönlichen Felder None (auch wenn die Anonymisierung
 wegen laufender Bestellungen noch aussteht), siehe customer_service.

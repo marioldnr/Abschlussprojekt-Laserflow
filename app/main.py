@@ -23,6 +23,7 @@ from app.orders.history_router import router as order_history_router
 from app.orders.order_router import router as order_router
 from app.orders.invoice_router import router as invoice_router
 from app.orders.overview_router import router as order_overview_router
+from app.orders.cancel_router import router as order_cancel_router
 from app import config
 from app.database import SessionLocal, init_db
 
@@ -43,13 +44,14 @@ app = FastAPI(title="LaserFlow")
 app.include_router(accounts_router)  # /api/auth/... (Registrieren, Bestätigen, Anmelden)
 app.include_router(account_router)  # /api/account/... (Mein Konto, US10)
 app.include_router(employee_router)  # /api/admin/employees/... (Mitarbeiter verwalten, US15)
-app.include_router(customer_router)  # /api/employee/customers/... (Kundenliste für Mitarbeiter, USxx)
+app.include_router(customer_router)  # /api/employee/customers/... (Kundenliste für Mitarbeiter, US13)
 app.include_router(catalog_router)  # /api/products/... (Katalog, US01)
 app.include_router(images_router)  # /api/images/... (Kundenbilder hochladen, US04)
 app.include_router(cart_router)  # /api/cart/... (Warenkorb, US07)
 app.include_router(order_history_router)  # GET /api/orders/... (Bestellhistorie, US09)
 app.include_router(order_router)  # /api/orders/... (Kasse und Bestellung, US07)
 app.include_router(invoice_router)  # /api/orders/{id}/invoice (Rechnung als PDF, US09)
+app.include_router(order_cancel_router)  # POST /api/orders/{id}/cancel (Kunde storniert, US12)
 app.include_router(order_overview_router)  # /api/employee/orders/... (Bestellübersicht für Mitarbeiter, US11)
 app.include_router(contact_router)  # POST /api/contact (Kontaktformular im Impressum, USxx)
 

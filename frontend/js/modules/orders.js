@@ -8,8 +8,8 @@
  */
 import { requestJson } from "./api-client.js";
 
-/** Die drei Schritte der Statusleiste laut US09. */
-export const STATUS_STEPS = ["eingegangen", "in Bearbeitung", "versendet"];
+/** Die Schritte der Statusleiste laut US09, seit US12 mit „Fertig“. */
+export const STATUS_STEPS = ["eingegangen", "in Bearbeitung", "Fertig", "versendet"]; // "Fertig" seit US12
 
 /**
  * Anzeige der Zahlungsarten. Der Bestellabschluss speichert "paypal" und "bank_transfer"

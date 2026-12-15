@@ -1,4 +1,4 @@
-# Modul: Kundenliste für Mitarbeiter (USxx)
+# Modul: Kundenliste für Mitarbeiter (US13)
 
 **User Story:** Als Mitarbeiter möchte ich eine Liste aller registrierten Kunden mit ihren Stammdaten sehen,
 damit ich Bestellungen und Rückfragen schnell dem richtigen Kunden zuordnen kann.

@@ -232,6 +232,12 @@
   border-color: transparent;
 }
 
+.overview-badge.is-finished {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: transparent;
+}
+
 .overview-badge.is-shipped {
   color: var(--muted);
 }
@@ -390,6 +396,109 @@ a.overview-thumb:focus-visible {
   color: var(--muted);
 }
 
+/* ---------- Status ändern (US12) ---------- */
+
+.overview-status {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+  padding: 14px 18px;
+  background: var(--glass-soft);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+}
+
+.overview-status .overview-block-title {
+  margin: 0;
+}
+
+.overview-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.overview-status-button {
+  padding: 9px 16px;
+  font-size: 0.85rem;
+}
+
+/* Stornieren: unauffällig, rot, mit Rückfrage */
+.overview-cancel-button {
+  margin-left: auto;
+  padding: 6px 4px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--danger);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.overview-cancel-button:hover,
+.overview-cancel-button:focus-visible {
+  color: var(--text);
+}
+
+.overview-cancel-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+}
+
+.overview-cancel-confirm p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.overview-cancel-label {
+  flex-basis: 100%;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.overview-cancel-reason {
+  flex-basis: 100%;
+  min-height: 64px;
+  resize: vertical;
+  font-size: 0.9rem;
+}
+
+.overview-cancel-yes {
+  color: var(--text);
+  background: rgba(255, 120, 105, 0.25);
+  border-color: var(--danger);
+}
+
+.overview-status-message {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.overview-status-message:empty {
+  display: none;
+}
+
+.overview-status-message.is-ok {
+  color: var(--success);
+}
+
+.overview-status-message.is-error {
+  color: var(--danger);
+}
+
 /* ---------- Tablet und Handy ---------- */
 
 @media (max-width: 980px) {
@@ -397,7 +506,7 @@ a.overview-thumb:focus-visible {
     grid-template-columns: 1fr 1fr;
   }
 
-  .overview-order-body > :first-child {
+  .overview-order-body > :nth-child(2) {
     grid-column: 1 / -1;
   }
 }

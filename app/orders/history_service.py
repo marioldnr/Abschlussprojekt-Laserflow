@@ -7,7 +7,8 @@ Bestellabschluss (andere Person, gleicher Zeitraum) kollidiert.
 Status in der Datenbank → Anzeige (Statusleiste laut US09):
     ordered, paid  → eingegangen     (Schritt 1)
     in_production  → in Bearbeitung  (Schritt 2)
-    shipped        → versendet       (Schritt 3)
+    finished       → Fertig          (Schritt 3, US12)
+    shipped        → versendet       (Schritt 4)
     cancelled      → storniert       (Schritt 0, keine Leiste)
 """
 
@@ -25,7 +26,8 @@ STATUS_DISPLAY = {
     "ordered": ("eingegangen", 1),
     "paid": ("eingegangen", 1),
     "in_production": ("in Bearbeitung", 2),
-    "shipped": ("versendet", 3),
+    "finished": ("Fertig", 3),  # US12
+    "shipped": ("versendet", 4),
     "cancelled": ("storniert", 0),
 }
 # Unbekannter Wert (sollte nicht vorkommen): lieber "eingegangen" zeigen als abstürzen
