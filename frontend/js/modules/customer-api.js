@@ -1,5 +1,5 @@
 /**
- * LaserFlow – Kundenliste für Mitarbeiter (USxx), Verbindung zu /api/employee/customers
+ * LaserFlow – Kundenliste für Mitarbeiter (US13), Verbindung zu /api/employee/customers
  * (app/accounts/customer_router.py). Hilfsfunktionen ohne DOM, getestet in tests/customer-api.test.js.
  */
 import { requestJson } from "./api-client.js";

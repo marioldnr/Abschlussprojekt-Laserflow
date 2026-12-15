@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.accounts.models import Address, User
 from app.accounts.validation import PROFILE_RULES, validate_fields
 from app.catalog.models import Product
+from app.catalog.schemas import image_url
 from app.catalog.service import PRODUCT_TYPE_CUSTOMER_IMAGE
 from app.orders.models import CartItem, Order, OrderItem
 from app.orders.order_schemas import AddressResponse, OrderItemResponse, OrderResponse
@@ -43,7 +44,8 @@ STATUS_ORDERED = "ordered"
 STATUS_LABELS = {
     "ordered": "eingegangen",
     "paid": "bezahlt",
-    "in_production": "in Produktion",
+    "in_production": "in Bearbeitung",
+    "finished": "Fertig",  # US12
     "shipped": "versendet",
     "cancelled": "storniert",
 }
@@ -365,7 +367,7 @@ def to_response(db: Session, order: Order) -> OrderResponse:
                 quantity=item.quantity,
                 unit_price_cent=item.unit_price_cent,
                 line_total_cent=item.unit_price_cent * item.quantity,
-                image=product.images[0].file_path if product and product.images else None,
+                image=image_url(product.images[0]) if product and product.images else None,  # US14
             )
         )
     shipping = _address(order, SHIP_PREFIX)

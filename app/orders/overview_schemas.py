@@ -35,6 +35,14 @@ class ProductionInfo(BaseModel):
     package_url: str | None
 
 
+class StatusOption(BaseModel):
+    """Ein Status, den der Mitarbeiter setzen darf (US12). ``sends_mail``: Kunde bekommt eine E-Mail."""
+
+    value: str
+    label: str
+    sends_mail: bool
+
+
 class OverviewOrder(BaseModel):
     """Eine Bestellung mit allen Details zum Auffächern.
 
@@ -57,6 +65,7 @@ class OverviewOrder(BaseModel):
     billing_same_as_shipping: bool
     address_hidden: bool
     production: ProductionInfo | None
+    next_statuses: list[StatusOption]
 
 
 class OverviewGroup(BaseModel):
@@ -82,3 +91,25 @@ class OverviewCounts(BaseModel):
 class OverviewResponse(BaseModel):
     groups: list[OverviewGroup]
     counts: OverviewCounts
+
+
+class StatusChangeRequest(BaseModel):
+    """Neuer Status einer Bestellung (US12): "in_production", "finished", "shipped" oder "cancelled".
+
+    ``reason``: optionaler Grund beim Stornieren, steht in der E-Mail an den Kunden.
+    """
+
+    status: str
+    reason: str | None = None
+
+
+class StatusChangeResponse(BaseModel):
+    """Antwort nach der Statusänderung.
+
+    mail: "sent" (E-Mail verschickt), "not_sent" (vorgesehen, aber nur im Terminal) oder
+    "none" (für diesen Status keine E-Mail).
+    """
+
+    order: OverviewOrder
+    mail: str
+    message: str

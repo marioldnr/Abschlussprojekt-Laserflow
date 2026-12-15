@@ -53,7 +53,16 @@
 }
 
 .manage-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  align-items: flex-end;
+  justify-content: space-between;
   margin-bottom: 24px;
+}
+
+.manage-new {
+  white-space: nowrap;
 }
 
 .manage-head .eyebrow {
@@ -268,5 +277,246 @@
 
   .manage-stat dd {
     font-size: 1.35rem;
+  }
+}
+
+/* ---------- Fenster "Produkt anlegen / bearbeiten" (US14) ---------- */
+
+.product-dialog {
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100vh - 40px);
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--glass-border);
+  border-radius: calc(var(--radius) * 1.6);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+}
+
+.product-dialog::backdrop {
+  background: rgba(10, 9, 8, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.product-form {
+  display: grid;
+  gap: 18px;
+  padding: 26px 28px;
+}
+
+.product-dialog-head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.product-dialog-head .eyebrow {
+  margin: 0 0 4px;
+}
+
+.product-dialog-head h2 {
+  margin: 0;
+  font-size: 1.9rem;
+}
+
+.product-dialog-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.product-dialog-close:hover,
+.product-dialog-close:focus-visible {
+  color: var(--accent);
+  border-color: var(--glass-border);
+}
+
+.product-type {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.product-type legend {
+  margin-bottom: 8px;
+}
+
+.product-type .field-error {
+  grid-column: 1 / -1;
+}
+
+.product-type-option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.product-type-option:hover {
+  border-color: var(--glass-border);
+}
+
+.product-type-option:has(input:checked) {
+  background: var(--glass-soft);
+  border-color: var(--accent);
+}
+
+.product-type-option input {
+  margin-top: 4px;
+  accent-color: var(--accent);
+}
+
+.product-type-option span {
+  display: grid;
+  gap: 2px;
+}
+
+.product-type-option small {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.product-type.has-error .product-type-option {
+  border-color: var(--danger);
+}
+
+.product-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.product-form-grid.is-three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.product-form textarea.input {
+  resize: vertical;
+}
+
+.product-material {
+  margin-top: -8px;
+}
+
+.product-form-section {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.product-form-section[hidden] {
+  display: none;
+}
+
+.product-form-section h3 {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.product-form-current {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.product-form-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.product-form-images[hidden] {
+  display: none;
+}
+
+.product-form-image {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  width: 96px;
+}
+
+.product-form-image img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.product-form-image.is-removed img {
+  opacity: 0.3;
+}
+
+.product-form-image-remove {
+  padding: 2px;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--danger);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.product-form-image.is-removed .product-form-image-remove {
+  color: var(--accent);
+}
+
+.product-form-image-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 6px;
+  font-size: 0.68rem;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.product-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  padding-top: 6px;
+}
+
+@media (max-width: 640px) {
+  .product-form {
+    padding: 20px 16px;
+  }
+
+  .product-type,
+  .product-form-grid,
+  .product-form-grid.is-three {
+    grid-template-columns: 1fr;
   }
 }

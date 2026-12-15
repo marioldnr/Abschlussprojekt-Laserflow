@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Produkte verwalten – LaserFlow</title>
-  <meta name="description" content="Produkte von LaserFlow als ausverkauft markieren oder ausblenden (nur für Mitarbeiter und Admins).">
+  <meta name="description" content="Produkte von LaserFlow anlegen, bearbeiten, als ausverkauft markieren oder ausblenden (nur für Mitarbeiter und Admins).">
   <meta name="robots" content="noindex">
 
   <!-- Gemeinsam für jede Seite: Schriften, Design, Layout, Bausteine, Verhalten (siehe docs/design.md) -->
@@ -76,8 +76,8 @@
 
   <main>
 
-    <!-- Produkte verwalten (US14, Anfang): Mitarbeiter sehen alle Produkte, auch ausgeblendete,
-         und markieren sie als ausverkauft oder blenden sie aus. Anlegen, Bearbeiten und Bilder folgen noch. -->
+    <!-- Produkte verwalten (US14): Mitarbeiter sehen alle Produkte, auch ausgeblendete, legen neue an,
+         bearbeiten sie, markieren sie als ausverkauft oder blenden sie aus (nie löschen). -->
     <section class="manage" aria-labelledby="manage-title">
       <div class="container manage-layout">
 
@@ -86,9 +86,12 @@
 
         <div class="manage-panel reveal" id="manage-panel" hidden>
           <div class="manage-head">
-            <p class="eyebrow">Sortiment</p>
-            <h1 id="manage-title">Produkte verwalten</h1>
-            <p class="manage-intro">Markiere Produkte als ausverkauft oder blende sie im Katalog aus.</p>
+            <div>
+              <p class="eyebrow">Sortiment</p>
+              <h1 id="manage-title">Produkte verwalten</h1>
+              <p class="manage-intro">Lege neue Produkte an, bearbeite sie, markiere sie als ausverkauft oder blende sie im Katalog aus.</p>
+            </div>
+            <button class="button manage-new" type="button" id="manage-new">+ Neues Produkt</button>
           </div>
 
           <!-- Kennzahlen (füllt produkte-verwalten.js) -->
@@ -118,6 +121,135 @@
 
       </div>
     </section>
+
+    <!-- Produkt anlegen / bearbeiten (US14). Verhalten: js/modules/product-dialog.js -->
+    <dialog class="product-dialog" id="product-dialog" aria-labelledby="product-dialog-title">
+      <form class="product-form" id="product-form" novalidate>
+        <div class="product-dialog-head">
+          <div>
+            <p class="eyebrow" id="product-dialog-eyebrow">Neues Produkt</p>
+            <h2 id="product-dialog-title">Produkt anlegen</h2>
+          </div>
+          <button class="product-dialog-close" type="button" data-close aria-label="Schließen">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <p class="alert alert-error" data-form-alert role="alert" hidden></p>
+
+        <fieldset class="product-type" id="pf-product_type" aria-describedby="pf-product_type-error">
+          <legend class="field-label">Produktart</legend>
+          <label class="product-type-option">
+            <input type="radio" name="product_type" value="customer_image">
+            <span><strong>Mit Kundenbild</strong><small>Kunde lädt ein Foto hoch. Braucht CAD-Vorlage, Gravurbereich und Lasereinstellungen.</small></span>
+          </label>
+          <label class="product-type-option">
+            <input type="radio" name="product_type" value="finished">
+            <span><strong>Fertiges Produkt</strong><small>Aus dem Sortiment. Braucht ein vorhandenes Laserprogramm.</small></span>
+          </label>
+          <p class="field-error" id="pf-product_type-error" hidden></p>
+        </fieldset>
+
+        <div class="product-form-grid">
+              <div class="field" data-field="name">
+                <label class="field-label" for="pf-name">Name</label>
+                <input class="input" id="pf-name" name="name" maxlength="150" aria-describedby="pf-name-error">
+                
+                <p class="field-error" id="pf-name-error" hidden></p>
+              </div>
+              <div class="field" data-field="price">
+                <label class="field-label" for="pf-price">Preis in €</label>
+                <input class="input" id="pf-price" name="price" inputmode="decimal" placeholder="29,90" aria-describedby="pf-price-error">
+                
+                <p class="field-error" id="pf-price-error" hidden></p>
+              </div>
+        </div>
+              <div class="field" data-field="description">
+                <label class="field-label" for="pf-description">Beschreibung</label>
+                <textarea class="input" id="pf-description" name="description" rows="4" maxlength="5000" aria-describedby="pf-description-error"></textarea>
+                <p class="field-hint">Der erste Satz erscheint als Kurzbeschreibung auf den Kacheln.</p>
+                <p class="field-error" id="pf-description-error" hidden></p>
+              </div>
+        <div class="product-form-grid is-three">
+              <div class="field" data-field="width_mm">
+                <label class="field-label" for="pf-width_mm">Breite (mm)</label>
+                <input class="input" id="pf-width_mm" name="width_mm" inputmode="numeric" aria-describedby="pf-width_mm-error">
+                
+                <p class="field-error" id="pf-width_mm-error" hidden></p>
+              </div>
+              <div class="field" data-field="height_mm">
+                <label class="field-label" for="pf-height_mm">Höhe (mm)</label>
+                <input class="input" id="pf-height_mm" name="height_mm" inputmode="numeric" aria-describedby="pf-height_mm-error">
+                
+                <p class="field-error" id="pf-height_mm-error" hidden></p>
+              </div>
+              <div class="field" data-field="depth_mm">
+                <label class="field-label" for="pf-depth_mm">Tiefe (mm, optional)</label>
+                <input class="input" id="pf-depth_mm" name="depth_mm" inputmode="numeric" aria-describedby="pf-depth_mm-error">
+                
+                <p class="field-error" id="pf-depth_mm-error" hidden></p>
+              </div>
+        </div>
+        <p class="field-hint product-material">Material: für alle Produkte gleich, wird nicht erfasst.</p>
+
+        <div class="field" data-field="images">
+          <label class="field-label" for="pf-images">Produktbilder</label>
+          <ul class="product-form-images" id="pf-existing-images" aria-label="Vorhandene Bilder"></ul>
+          <input class="input" id="pf-images" name="images" type="file" accept=".png,.jpg,.jpeg,.webp" multiple aria-describedby="pf-images-error pf-images-hint">
+          <p class="field-hint" id="pf-images-hint">PNG, JPG oder WebP, je höchstens 5 MB, insgesamt höchstens 8 Bilder. Das erste Bild ist das Titelbild.</p>
+          <p class="field-error" id="pf-images-error" hidden></p>
+        </div>
+
+        <!-- Nur bei "Mit Kundenbild" -->
+        <div class="product-form-section" data-type="customer_image" hidden>
+          <h3>Gravur</h3>
+          <div class="product-form-grid">
+              <div class="field" data-field="engraving_width_mm">
+                <label class="field-label" for="pf-engraving_width_mm">Gravurbereich Breite (mm)</label>
+                <input class="input" id="pf-engraving_width_mm" name="engraving_width_mm" inputmode="numeric" aria-describedby="pf-engraving_width_mm-error">
+                
+                <p class="field-error" id="pf-engraving_width_mm-error" hidden></p>
+              </div>
+              <div class="field" data-field="engraving_height_mm">
+                <label class="field-label" for="pf-engraving_height_mm">Gravurbereich Höhe (mm)</label>
+                <input class="input" id="pf-engraving_height_mm" name="engraving_height_mm" inputmode="numeric" aria-describedby="pf-engraving_height_mm-error">
+                
+                <p class="field-error" id="pf-engraving_height_mm-error" hidden></p>
+              </div>
+          </div>
+              <div class="field" data-field="laser_settings">
+                <label class="field-label" for="pf-laser_settings">Lasereinstellungen</label>
+                <textarea class="input" id="pf-laser_settings" name="laser_settings" rows="3" maxlength="2000" placeholder="z. B. Leistung 40 %, Geschwindigkeit 300 mm/s, 2 Durchgänge" aria-describedby="pf-laser_settings-error"></textarea>
+                
+                <p class="field-error" id="pf-laser_settings-error" hidden></p>
+              </div>
+          <div class="field" data-field="cad_template">
+            <label class="field-label" for="pf-cad_template">CAD-Vorlage mit Gravurbereich</label>
+            <p class="product-form-current" id="pf-cad-current" hidden></p>
+            <input class="input" id="pf-cad_template" name="cad_template" type="file" accept=".svg,.dxf" aria-describedby="pf-cad_template-error">
+            <p class="field-hint">SVG oder DXF, höchstens 10 MB.</p>
+            <p class="field-error" id="pf-cad_template-error" hidden></p>
+          </div>
+        </div>
+
+        <!-- Nur bei "Fertiges Produkt" -->
+        <div class="product-form-section" data-type="finished" hidden>
+          <h3>Laserprogramm</h3>
+          <div class="field" data-field="laser_program">
+            <label class="field-label" for="pf-laser_program">Vorhandenes Laserprogramm</label>
+            <p class="product-form-current" id="pf-program-current" hidden></p>
+            <input class="input" id="pf-laser_program" name="laser_program" type="file" accept=".lbrn,.lbrn2,.gcode,.gc,.nc,.svg,.dxf,.zip" aria-describedby="pf-laser_program-error">
+            <p class="field-hint">LightBurn (.lbrn, .lbrn2), G-Code (.gcode, .gc, .nc), SVG, DXF oder ZIP, höchstens 10 MB.</p>
+            <p class="field-error" id="pf-laser_program-error" hidden></p>
+          </div>
+        </div>
+
+        <div class="product-dialog-actions">
+          <button class="button button-ghost" type="button" data-close>Abbrechen</button>
+          <button class="button" type="submit" id="product-save">Produkt speichern</button>
+        </div>
+      </form>
+    </dialog>
 
   </main>
 

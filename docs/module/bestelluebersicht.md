@@ -39,7 +39,7 @@ Dateien kommen über `app/storage.py`, Antworten mit `Cache-Control: private, no
 
 - Backend: `app/orders/overview_service.py`, `overview_router.py`, `overview_schemas.py`, Einbindung in `app/main.py`
 - Frontend: `frontend/bestelluebersicht.html`, `js/bestelluebersicht.js`, `js/modules/order-overview-api.js`,
-  `css/bestelluebersicht.css`, Menülink „Bestellübersicht“ in `js/layout.js`
+  `css/bestelluebersicht.css`, Menülink „Alle Bestellungen“ in `js/layout.js` (seit US12 so benannt, vorher „Bestellübersicht“)
 - Tests: `tests/test_order_overview.py` (pytest), `frontend/tests/order-overview-api.test.js` (`node --test`)
 
 Keine Tabellenänderung, keine Migration (die Tabellen `production_jobs` und `production_files` gibt es schon).

@@ -1,4 +1,4 @@
-"""Tests für die Kundenliste der Mitarbeiter (USxx): customer_service.py und customer_router.py.
+"""Tests für die Kundenliste der Mitarbeiter (US13): customer_service.py und customer_router.py.
 
 Akzeptanzkriterien:
     1. Alle registrierten Kunden, Suche und Filter, Stammdaten per Klick.

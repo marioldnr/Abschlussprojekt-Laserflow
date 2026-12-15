@@ -4,8 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  OVERVIEW_FILTERS, addressLines, formatDateTime, getOverview, orderCountLabel, orderStatusClass, overviewPath,
-  productionState, summaryText,
+  OVERVIEW_FILTERS, addressLines, changeStatus, formatDateTime, getOverview, orderCountLabel, orderStatusClass,
+  overviewPath, productionState, statusButtonText, summaryText,
 } from "../js/modules/order-overview-api.js";
 
 test("overviewPath: Filter als Query, leer = alle", () => {
@@ -53,7 +53,8 @@ test("productionState: kein Auftrag, wartend, bereit", () => {
 });
 
 test("orderStatusClass", () => {
-  assert.equal(orderStatusClass("paid"), "is-paid");
+  assert.equal(orderStatusClass("finished"), "is-finished");
+  assert.equal(orderStatusClass("paid"), "is-new");
   assert.equal(orderStatusClass("?"), "");
 });
 
@@ -61,4 +62,22 @@ test("getOverview ruft den richtigen Pfad", async () => {
   const calls = [];
   await getOverview("cancelled", { request: async (path) => { calls.push(path); return {}; } });
   assert.deepEqual(calls, ["/employee/orders?status=cancelled"]);
+});
+
+test("changeStatus: PUT mit neuem Status (US12)", async () => {
+  const calls = [];
+  const request = async (path, options) => { calls.push([path, options]); return {}; };
+  await changeStatus(42, "shipped", undefined, { request });
+  await changeStatus(42, "cancelled", "  Holz ausverkauft ", { request });
+  await changeStatus(42, "cancelled", "   ", { request });
+  assert.deepEqual(calls, [
+    ["/employee/orders/42/status", { method: "PUT", body: { status: "shipped" } }],
+    ["/employee/orders/42/status", { method: "PUT", body: { status: "cancelled", reason: "Holz ausverkauft" } }],
+    ["/employee/orders/42/status", { method: "PUT", body: { status: "cancelled" } }],
+  ]);
+});
+
+test("statusButtonText: großer Anfangsbuchstabe, Hinweis auf E-Mail", () => {
+  assert.equal(statusButtonText({ label: "in Bearbeitung", sends_mail: true }), "In Bearbeitung · E-Mail an Kunden");
+  assert.equal(statusButtonText({ label: "Fertig", sends_mail: false }), "Fertig");
 });

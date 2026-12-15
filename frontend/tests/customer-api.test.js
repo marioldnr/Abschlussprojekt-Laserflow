@@ -1,5 +1,5 @@
 /**
- * Tests für js/modules/customer-api.js (Kundenliste für Mitarbeiter, USxx)
+ * Tests für js/modules/customer-api.js (Kundenliste für Mitarbeiter, US13)
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

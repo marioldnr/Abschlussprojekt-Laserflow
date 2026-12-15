@@ -73,13 +73,13 @@
   white-space: nowrap;
 }
 
-/* Statusleiste: drei Schritte mit Verbindungslinie */
+/* Statusleiste: vier Schritte mit Verbindungslinie (seit US12 mit „Fertig“) */
 .order-steps {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   counter-reset: step;
 }
 
@@ -235,4 +235,67 @@
     justify-content: center;
     text-align: center;
   }
+}
+
+/* Bestellung stornieren (US12): unauffälliger Link, Rückfrage vor dem Stornieren */
+.order-cancel {
+  flex-basis: 100%;
+}
+
+.order-cancel-link {
+  padding: 4px 0;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--danger);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.order-cancel-link:hover,
+.order-cancel-link:focus-visible {
+  color: var(--text);
+}
+
+.order-cancel-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+}
+
+.order-cancel-confirm[hidden] {
+  display: none;
+}
+
+.order-cancel-confirm p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.order-cancel-yes {
+  color: var(--text);
+  background: rgba(255, 120, 105, 0.25);
+  border-color: var(--danger);
+}
+
+.order-cancel-message {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--danger);
+}
+
+.order-cancel-message:empty {
+  display: none;
+}
+
+.order-cancel-message.is-ok {
+  color: var(--success);
 }

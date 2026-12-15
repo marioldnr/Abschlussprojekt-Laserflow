@@ -7,6 +7,7 @@
  *   3. Bestellungen über GET /api/orders laden und als Karten zeigen:
  *      Nummer, Datum, Statusleiste, Lieferdatum, Produkte, Summe, Zahlungsart.
  *   4. Keine Bestellungen → Hinweis mit Link zum Katalog.
+ *   5. US12: Solange eine Bestellung "eingegangen" ist, kann der Kunde sie stornieren (mit Rückfrage).
  *
  * Texte nur über textContent, nie als rohes HTML; die Daten kommen vom Server.
  */
@@ -17,6 +18,7 @@ import {
   STATUS_STEPS, deliveryText, formatDate, getOrders, invoiceLinks, orderTitle, paymentLabel, stepStates,
 } from "./modules/orders.js";
 import { UNREACHABLE_MESSAGE } from "./modules/api-client.js";
+import { cancelOrder, canCustomerCancel } from "./modules/order-cancel.js";
 
 const MSG_LOGIN = "Bitte melde dich an, um deine Bestellungen zu sehen.";
 const PLACEHOLDER_IMAGE = "img/produkte/gravurplatte-platzhalter.svg";
@@ -64,6 +66,7 @@ function el(tag, className, text) {
 /** Eine Bestellung als Karte. */
 function renderOrder(order) {
   const card = el("li", "order-card");
+  card.dataset.orderId = String(order.id);
   if (order.status_step === 0) card.classList.add("is-cancelled");
 
   const head = el("div", "order-head");
@@ -109,7 +112,55 @@ function renderActions(order) {
     download.href = invoice.download;
     actions.append(view, download);
   }
+  if (canCustomerCancel(order)) actions.append(renderCancel(order));
   return actions;
+}
+
+/** US12: "Bestellung stornieren" mit Rückfrage. Danach wird die Liste neu geladen. */
+function renderCancel(order) {
+  const box = el("div", "order-cancel");
+  const open = el("button", "order-cancel-link", "Bestellung stornieren");
+  open.type = "button";
+  const confirm = el("div", "order-cancel-confirm");
+  confirm.hidden = true;
+  confirm.append(el("p", "", "Möchtest du diese Bestellung wirklich stornieren? Das lässt sich nicht rückgängig machen."));
+  const yes = el("button", "button order-cancel-yes", "Ja, stornieren");
+  yes.type = "button";
+  const no = el("button", "button button-ghost", "Nein, behalten");
+  no.type = "button";
+  const message = el("p", "order-cancel-message");
+  message.setAttribute("role", "status");
+  confirm.append(yes, no);
+
+  open.addEventListener("click", () => {
+    open.hidden = true;
+    confirm.hidden = false;
+    yes.focus();
+  });
+  no.addEventListener("click", () => {
+    confirm.hidden = true;
+    open.hidden = false;
+    open.focus();
+  });
+  yes.addEventListener("click", async () => {
+    yes.disabled = true;
+    no.disabled = true;
+    try {
+      const result = await cancelOrder(order.id);
+      const orders = await getOrders();
+      list.replaceChildren(...orders.map(renderOrder));
+      const card = list.querySelector(`[data-order-id="${order.id}"]`);
+      const note = el("p", "order-cancel-message is-ok", result.message);
+      note.setAttribute("role", "status");
+      card?.append(note);
+    } catch (error) {
+      yes.disabled = false;
+      no.disabled = false;
+      message.textContent = error.message || UNREACHABLE_MESSAGE;
+    }
+  });
+  box.append(open, confirm, message);
+  return box;
 }
 
 /** Statusleiste: eingegangen → in Bearbeitung → versendet. */

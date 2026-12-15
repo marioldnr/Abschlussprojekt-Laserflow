@@ -5,11 +5,13 @@
  * 2. Filter: Offen (Standard), Versendet, Storniert, Alle.
  * 3. Pro Kunde eine Gruppe mit Anzahl; jede Bestellung ist ein <details> zum Auffächern
  *    mit Artikeln, Adresse, Zahlung und Produktionsdateien (Download, sobald US08 sie erzeugt).
+ * 4. US12: Status ändern (nur vorwärts) oder stornieren (mit Rückfrage). Bei "in Bearbeitung",
+ *    "versendet" und "storniert" bekommt der Kunde eine E-Mail; die Antwort sagt, ob sie wirklich rausging.
  * Alle Texte aus der Datenbank kommen per textContent auf die Seite, nie als HTML.
  */
 import {
-  OVERVIEW_FILTERS, addressLines, formatDateTime, getOverview, orderCountLabel, orderStatusClass, productionState,
-  summaryText,
+  MAX_REASON_LENGTH, OVERVIEW_FILTERS, addressLines, changeStatus, formatDateTime, getOverview, orderCountLabel, orderStatusClass,
+  productionState, statusButtonText, summaryText,
 } from "./modules/order-overview-api.js";
 import { accessMessage } from "./modules/customer-api.js";
 import { formatDate } from "./modules/orders.js";
@@ -134,7 +136,90 @@ function productionBlock(order) {
   return block;
 }
 
-function orderDetails(order) {
+/** Rückfrage vor dem Stornieren (lässt sich nicht rückgängig machen). */
+function cancelConfirm(order, option, block, cancelButton) {
+  const box = el("div", "overview-cancel-confirm");
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Stornieren bestätigen");
+  box.append(el("p", "", `${order.order_number} wirklich stornieren? Der Kunde bekommt eine E-Mail. Das lässt sich nicht rückgängig machen.`));
+  // Optionaler Grund, steht in der E-Mail an den Kunden
+  const reasonId = `cancel-reason-${order.id}`;
+  const label = el("label", "overview-cancel-label", "Grund für die Stornierung (optional, steht in der E-Mail an den Kunden)");
+  label.htmlFor = reasonId;
+  const reason = el("textarea", "input overview-cancel-reason");
+  reason.id = reasonId;
+  reason.rows = 2;
+  reason.maxLength = MAX_REASON_LENGTH;
+  reason.placeholder = "z. B. Das gewünschte Holz ist leider nicht mehr lieferbar.";
+  box.append(label, reason);
+  const yes = el("button", "button overview-status-button overview-cancel-yes", "Ja, stornieren");
+  yes.type = "button";
+  yes.addEventListener("click", () => saveStatus(order, option, block, reason.value));
+  const no = el("button", "button button-ghost overview-status-button", "Abbrechen");
+  no.type = "button";
+  no.addEventListener("click", () => {
+    box.remove();
+    cancelButton.hidden = false;
+    cancelButton.focus();
+  });
+  box.append(yes, no);
+  cancelButton.hidden = true;
+  cancelButton.after(box);
+  reason.focus();
+}
+
+/** US12: Knöpfe für die nächsten Status und zum Stornieren, Meldung nach dem Speichern. */
+function statusBlock(order, message) {
+  const block = el("div", "overview-status");
+  block.append(el("h3", "overview-block-title", "Status ändern"));
+  if (!order.next_statuses.length) {
+    block.append(el("p", "overview-muted", "Diese Bestellung ist abgeschlossen."));
+  } else {
+    const actions = el("div", "overview-status-actions");
+    const forward = order.next_statuses.filter((option) => option.value !== "cancelled");
+    const cancel = order.next_statuses.find((option) => option.value === "cancelled");
+    forward.forEach((option, index) => {
+      const button = el("button", `button${index ? " button-ghost" : ""} overview-status-button`, statusButtonText(option));
+      button.type = "button";
+      button.addEventListener("click", () => saveStatus(order, option, block));
+      actions.append(button);
+    });
+    block.append(actions);
+    if (cancel) {
+      const cancelButton = el("button", "overview-cancel-button", "Bestellung stornieren");
+      cancelButton.type = "button";
+      cancelButton.addEventListener("click", () => cancelConfirm(order, cancel, block, cancelButton));
+      block.append(cancelButton);
+    }
+  }
+  const note = el("p", "overview-status-message");
+  note.setAttribute("role", "status");
+  if (message) {
+    note.textContent = message.text;
+    note.classList.add(message.ok ? "is-ok" : "is-error");
+  }
+  block.append(note);
+  return block;
+}
+
+async function saveStatus(order, option, block, reason) {
+  const buttons = block.querySelectorAll("button");
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    const result = await changeStatus(order.id, option.value, reason);
+    const current = block.closest("details");
+    const replacement = orderDetails(result.order, { text: result.message, ok: result.mail !== "not_sent" });
+    replacement.open = true;
+    current.replaceWith(replacement);
+  } catch (error) {
+    buttons.forEach((button) => { button.disabled = false; });
+    const note = block.querySelector(".overview-status-message");
+    note.textContent = error.message || "Der Status konnte nicht gespeichert werden.";
+    note.className = "overview-status-message is-error";
+  }
+}
+
+function orderDetails(order, message) {
   const details = el("details", "overview-order");
   const head = el("summary", "overview-order-head");
   head.append(
@@ -145,7 +230,7 @@ function orderDetails(order) {
     el("span", "overview-order-sum", formatPrice(order.total_cent)),
   );
   const body = el("div", "overview-order-body");
-  body.append(itemsBlock(order), addressBlock(order), productionBlock(order));
+  body.append(statusBlock(order, message), itemsBlock(order), addressBlock(order), productionBlock(order));
   details.append(head, body);
   return details;
 }
@@ -160,7 +245,7 @@ function renderGroups(groups) {
       title.append(el("span", "overview-customer-number", group.customer_number));
       if (group.account_deleted) title.append(el("span", "overview-badge is-cancelled", "Konto gelöscht"));
       head.append(title, el("span", "overview-group-count", orderCountLabel(group.order_count)));
-      section.append(head, ...group.orders.map(orderDetails));
+      section.append(head, ...group.orders.map((order) => orderDetails(order)));
       return section;
     }),
   );

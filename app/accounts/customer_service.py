@@ -1,4 +1,4 @@
-"""Logik der Kundenliste für Mitarbeiter (USxx: "Kundenliste ansehen").
+"""Logik der Kundenliste für Mitarbeiter (US13: "Kundenliste ansehen").
 
 Akzeptanzkriterien:
     - Die Liste zeigt alle registrierten Kunden (role "customer"); Suche und Filter helfen

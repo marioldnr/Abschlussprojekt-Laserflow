@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.accounts.models import User
 from app.catalog.models import Product
+from app.catalog.schemas import image_url
 from app.catalog.service import PRODUCT_TYPE_CUSTOMER_IMAGE
 from app.images.models import CustomerImage
 from app.orders.models import CartItem
@@ -160,7 +161,7 @@ def _image_for(item: CartItem, product: Product) -> str | None:
     """Bild für die Anzeige: das Kundenbild, wenn es eins gibt, sonst das erste Produktfoto."""
     if item.customer_image_id is not None:
         return f"/api/images/{item.customer_image_id}/original"
-    return product.images[0].file_path if product.images else None
+    return image_url(product.images[0]) if product.images else None  # US14: hochgeladene Bilder über /api
 
 
 # --------------------------------------------------------------------------- Ändern

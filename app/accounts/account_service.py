@@ -320,7 +320,7 @@ def avatar_image(user: User) -> tuple[bytes, str] | None:
 
 # Bestellungen in diesen Zuständen laufen noch (siehe Docstring von orders.models.Order).
 # Erst wenn keine Bestellung mehr so einen Status hat, wird anonymisiert.
-OPEN_ORDER_STATUSES = ("ordered", "paid", "in_production")
+OPEN_ORDER_STATUSES = ("ordered", "paid", "in_production", "finished")  # "finished" seit US12
 
 
 def delete_account(db: Session, user: User, password: str) -> bool:

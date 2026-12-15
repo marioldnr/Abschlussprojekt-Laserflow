@@ -1,4 +1,4 @@
-"""Endpunkte der Kundenliste für Mitarbeiter (USxx).
+"""Endpunkte der Kundenliste für Mitarbeiter (US13).
 
     GET /api/employee/customers?suche=…&status=…   Liste mit Suche und Filter   200 / 401 / 403
     GET /api/employee/customers/{id}               Stammdaten eines Kunden      200 / 401 / 403 / 404

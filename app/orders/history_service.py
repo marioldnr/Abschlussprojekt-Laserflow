@@ -7,7 +7,8 @@ Bestellabschluss (andere Person, gleicher Zeitraum) kollidiert.
 Status in der Datenbank → Anzeige (Statusleiste laut US09):
     ordered, paid  → eingegangen     (Schritt 1)
     in_production  → in Bearbeitung  (Schritt 2)
-    shipped        → versendet       (Schritt 3)
+    finished       → Fertig          (Schritt 3, US12)
+    shipped        → versendet       (Schritt 4)
     cancelled      → storniert       (Schritt 0, keine Leiste)
 """
 
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.accounts.models import User
 from app.catalog.models import Product
+from app.catalog.schemas import image_url
 from app.orders import invoice_service, order_service
 from app.orders.models import Order
 from app.orders.schemas import OrderItemResponse, OrderResponse
@@ -25,7 +27,8 @@ STATUS_DISPLAY = {
     "ordered": ("eingegangen", 1),
     "paid": ("eingegangen", 1),
     "in_production": ("in Bearbeitung", 2),
-    "shipped": ("versendet", 3),
+    "finished": ("Fertig", 3),  # US12
+    "shipped": ("versendet", 4),
     "cancelled": ("storniert", 0),
 }
 # Unbekannter Wert (sollte nicht vorkommen): lieber "eingegangen" zeigen als abstürzen
@@ -45,7 +48,7 @@ def _to_response(db: Session, order: Order) -> OrderResponse:
         if item.customer_image_id is not None:
             image = f"/api/images/{item.customer_image_id}/original"
         else:
-            image = product.images[0].file_path if product.images else None
+            image = image_url(product.images[0]) if product.images else None  # US14
         items.append(
             OrderItemResponse(
                 product_id=product.id,
