@@ -6,7 +6,7 @@
  * zu tun: Diese Vorschau ist nur eine Annäherung, kein Produktionsergebnis.
  *
  * Ablauf von renderWoodPreview:
- *   1. Holzbild (img/vorschau/holz.webp, 1200 x 900) und Motiv laden.
+ *   1. Holzbild (img/vorschau/holz.webp, 1600 x 1120, Foto unserer echten Platte) und Motiv laden.
  *   2. Holz als Hintergrund zeichnen.
  *   3. Das Motiv klein auf eine Zwischenfläche zeichnen und die Pixel mit burnPixels umrechnen
  *      (dunkle Stellen brennen dunkler ein).
@@ -15,7 +15,7 @@
  * Die reinen Rechnungen (burnPixels, fitRect) sind ohne DOM testbar.
  */
 
-/** Holzbild der Vorschau (1200 x 900, erzeugt, keine Bildrechte nötig). */
+/** Holzbild der Vorschau (1600 x 1120): Foto unserer echten Holzplatte, gerade geschnitten und Licht ausgeglichen. */
 export const WOOD_URL = "img/vorschau/holz.webp";
 /** Abstand des Motivs zum Plattenrand, als Anteil der Plattengröße auf jeder Seite. */
 const MARGIN = 0.08;

@@ -200,7 +200,7 @@ Fehler bei der Datei (422) haben dasselbe Format wie die Formularfehler im Konto
 
 ### Vorschau auf Holz (Erweiterung von US05)
 
-- **Nur im Browser:** `renderWoodPreview` in `frontend/js/modules/holz-vorschau.js` legt das Motiv auf das Holzbild `img/vorschau/holz.webp` (1200 x 900, erzeugte Holzmaserung ohne Bildrechte). Das Motiv hat 8 % Rand und wird mit „multiply“ über das Holz gelegt.
+- **Nur im Browser:** `renderWoodPreview` in `frontend/js/modules/holz-vorschau.js` legt das Motiv auf das Holzbild `img/vorschau/holz.webp` (1600 x 1120, Foto unserer echten Holzplatte, eigenes Foto des Teams; gerade geschnitten, Licht ausgeglichen, ins Querformat gedreht). Das Motiv hat 8 % Rand und wird mit „multiply“ über das Holz gelegt.
 - **Gravur-Farbe:** `burnPixels` macht jeden Pixel dunkelbraun (60, 35, 18). Die Deckkraft ist Motiv-Alpha × (1 − Helligkeit): Schwarz wird voll deckend, Weiß bleibt Holz. Der Grund: Der Laser brennt dunkle Stellen stärker.
 - **Keine Gravur-Aufbereitung:** Die echte Aufbereitung für den Laser (Produktionsdatei) ist US06 und ist hier nicht enthalten. Der Server rechnet nichts dafür.
 - **Welche Variante:** Die gewählte Variante (Freigestellt oder Original). Die Ansicht speichert nichts.
@@ -304,7 +304,7 @@ Name der Konstante: `IMAGE_READY_EVENT` in `js/modules/upload.js`. Die Felder ba
 - **Große Handyfotos werden verkleinert:** Freigestellt wird mit 1200 px an der längsten Seite, bei großen Gravurbereichen bis höchstens `MAX_WORK_PX` = 2000 px (`app/images/background.py`); das Original bleibt unverändert gespeichert. Die Gravur braucht nur (Gravurbereich − 2 mm) × 10 px/mm. Grund: Ein Freistellbild in voller Handy-Auflösung war rund 8 MB groß und musste bei jedem Klick über das Netz zu Neon und zurück in den Browser, das dauerte über den Hotspot 30–60 s. Dazu merkt sich der Service die zuletzt gelesenen Originale (`ORIGINAL_CACHE_SIZE` = 8), und der Browser darf das Original eine Stunde behalten (`Cache-Control`). Gemessen im Sandkasten (CPU, Foto 3664 × 2062): erster Klick auf ein neues Bild etwa 8,5 s (Embedding), jeder weitere etwa 1 s plus Übertragung von rund 2,8 MB. Die SAM-Maske wird in Encoder-Größe berechnet und erst dann mit Pillow vergrößert, weil `transform_masks` aus rembg dafür mehrere GB Speicher brauchte.
 - **Teilweise entfernte Objekte:** Hat u2net ein Objekt nur zum Teil entfernt (mehr als 25 % der SAM-Form sind noch im Motiv), gilt weiter die u2net-Kante. Der fehlende Teil kommt dann nicht zurück, außer der Kunde malt ihn mit dem Pinsel an.
 - **Pinsel-Kanten sind hart:** Striche haben keine weichen Übergänge. Eine weiche Kante ist nicht umgesetzt.
-- **Holz-Vorschau ist eine Annäherung:** Die Farben und die Maserung entsprechen nicht dem echten Brennen. Die Helligkeit folgt einer Faustregel (`burnPixels`), keine Messung der Brenntiefe.
+- **Holz-Vorschau ist eine Annäherung:** Das Holz ist ein Foto unserer echten Platte, die Brennfarbe ist aber geschätzt. Die Helligkeit folgt einer Faustregel (`burnPixels`), keine Messung der Brenntiefe.
 - **Erster Klick mit Modell-Download:** SAM lädt beim allerersten Klick nach (ca. 360 MB, einmalig).
 - **Qualität ungeprüft mit echten Fotos:** Im Testfoto fehlte bei einem Klick auf eine Frau ein Teil des Haars oben. Die Form ist brauchbar, aber nicht perfekt, und sie ist von Hand zu prüfen.
 - **Bilder liegen lokal:** Freistellbilder liegen wie Originale in `uploads/` bzw. im Bildspeicher, siehe „Offen“ in `CLAUDE.md`.
