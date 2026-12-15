@@ -1,5 +1,5 @@
 /**
- * LaserFlow – kunden.js (Seite "Kunden", nur für Mitarbeiter und Admins, USxx)
+ * LaserFlow – kunden.js (Seite "Kunden", nur für Mitarbeiter und Admins, US13)
  *
  * 1. Lädt die Liste (GET /api/employee/customers). 401/403 → Hinweis statt Liste.
  * 2. Suche (mit kurzer Verzögerung beim Tippen) und Statusfilter laden die Liste neu.
